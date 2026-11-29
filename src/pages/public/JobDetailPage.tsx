@@ -15,6 +15,8 @@ import { getJobCardBanner } from '../../services/cardBanners';
 import { fetchPublicJobById } from '../../services/publicApi';
 import { getLoginPathForRole } from '../../services/authRouting';
 import { newId } from '../../lib/ids';
+import { appendSpokenText } from '../../lib/speech';
+import { VoiceInputButton } from '../../components/common/VoiceInputButton';
 
 type LoadState = 'loading' | 'ready' | 'missing' | 'error';
 
@@ -691,9 +693,16 @@ export const JobDetailPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label htmlFor="apply-cover-message" className="block text-xs font-semibold text-slate-700 mb-1">
-                        {lang === 'kn' ? 'ಉದ್ಯೋಗದಾತರಿಗೆ ಸಂದೇಶ (ಐಚ್ಛಿಕ ಕವರ್ ನೋಟ್)' : 'Optional Message to Employer (Cover Note)'}
-                      </label>
+                      <div className="flex items-end justify-between gap-2 mb-1">
+                        <label htmlFor="apply-cover-message" className="block text-xs font-semibold text-slate-700">
+                          {lang === 'kn' ? 'ಉದ್ಯೋಗದಾತರಿಗೆ ಸಂದೇಶ (ಐಚ್ಛಿಕ ಕವರ್ ನೋಟ್)' : 'Optional Message to Employer (Cover Note)'}
+                        </label>
+                        <VoiceInputButton
+                          onText={(spoken) => setCoverMessage(previous => appendSpokenText(previous, spoken))}
+                          label={t('Speak your message')}
+                          hint={lang === 'kn' ? 'ಉದಾ: "ನನಗೆ 5 ವರ್ಷ ಲಾರಿ ಓಡಿಸಿದ ಅನುಭವ ಇದೆ"' : 'e.g. "I have 5 years of truck driving experience"'}
+                        />
+                      </div>
                       <textarea
                         id="apply-cover-message"
                         rows={3}

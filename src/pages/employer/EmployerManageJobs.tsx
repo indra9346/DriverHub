@@ -9,6 +9,7 @@ import { Job, JobStatus, Application, EmployerSubscription } from '../../types';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useLanguage } from '../../services/i18n';
 import { clearLastError, isJobExpired, isPlanOrCreditError } from '../../services/employerApi';
+import { freePostsLeft, nextPublishCost, publishCostLabel } from '../../services/freeJobPosts';
 
 type JobFilter = 'all' | 'active' | 'pending' | 'expired' | 'closed' | 'draft';
 type Toast = { text: string; type: 'success' | 'error'; planLink?: boolean };
@@ -20,7 +21,7 @@ const formatDate = (value?: string) => {
 };
 
 export const EmployerManageJobs: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { jobId: focusJobId } = useParams<{ jobId?: string }>();
   const currentUser = DataStore.getCurrentUser();
   const employerId = currentUser?.role === 'employer' ? currentUser.id : '';
@@ -100,9 +101,13 @@ export const EmployerManageJobs: React.FC = () => {
 
   /** Message for the status the database actually saved (unverified companies stay pending). */
   const describePublished = (job: Job) => {
-    const savedStatus = DataStore.getJobById(job.id)?.status;
-    if (savedStatus === 'active') return `"${job.title}" is live. Drivers can apply now.`;
-    if (savedStatus === 'pending') return `"${job.title}" was submitted. It goes live after DriverHub review.`;
+    const saved = DataStore.getJobById(job.id);
+    const savedStatus = saved?.status;
+    const used = saved?.freePostConsumed
+      ? ' 1 free job post was used.'
+      : saved?.creditConsumed ? ' 1 job credit was used.' : '';
+    if (savedStatus === 'active') return `"${job.title}" is live. Drivers can apply now.${used}`;
+    if (savedStatus === 'pending') return `"${job.title}" was submitted. It goes live after DriverHub review.${used}`;
     return `"${job.title}" was updated (${savedStatus || 'saved'}).`;
   };
 
@@ -185,6 +190,11 @@ export const EmployerManageJobs: React.FC = () => {
   const closedCount = jobs.filter(j => j.status === 'closed' || j.status === 'rejected').length;
   const draftCount = jobs.filter(j => j.status === 'draft').length;
 
+  // What the next publish / re-open uses: credit, plan slot or a free job post.
+  const openJobCount = jobs.filter(j => (j.status === 'active' || j.status === 'pending') && !isJobExpired(j)).length;
+  const freeLeft = freePostsLeft(subscription);
+  const costLabel = publishCostLabel(nextPublishCost(subscription, openJobCount), lang);
+
   const focusedJob = focusJobId ? jobs.find(j => j.id === focusJobId) : undefined;
   const filtered = focusJobId
     ? jobs.filter(j => j.id === focusJobId)
@@ -243,7 +253,13 @@ export const EmployerManageJobs: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 rounded-full text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs"
           >
             <Wallet className="w-3.5 h-3.5 text-emerald-700" />
-            <span>{t('availableCredits')}: <strong className="text-emerald-700">{subscription.jobCredits} {t('jobsCount')}</strong></span>
+            {freeLeft !== null && (
+              <span>{t('Free job posts left')}: <strong className="text-emerald-700">{freeLeft}</strong></span>
+            )}
+            {freeLeft !== null && subscription.jobCredits > 0 && <span className="text-slate-300">|</span>}
+            {(freeLeft === null || subscription.jobCredits > 0) && (
+              <span>{t('availableCredits')}: <strong className="text-emerald-700">{subscription.jobCredits} {t('jobsCount')}</strong></span>
+            )}
           </Link>
         </div>
 
@@ -375,9 +391,9 @@ export const EmployerManageJobs: React.FC = () => {
 
             let infoText: string;
             if (job.status === 'active' && !expired) infoText = t('jobActiveReceivingApps', { category: t(job.category) });
-            else if (expired) infoText = `This listing expired on ${formatDate(job.expiresAt)}. Renew it to accept applications again (uses 1 credit).`;
+            else if (expired) infoText = `This listing expired on ${formatDate(job.expiresAt)}. Renew it to accept applications again (${costLabel}).`;
             else if (job.status === 'pending') infoText = 'Waiting for DriverHub review. The job goes live after approval.';
-            else if (job.status === 'closed') infoText = 'This listing is closed. Reopen it to accept applications again (uses 1 credit).';
+            else if (job.status === 'closed') infoText = `This listing is closed. Reopen it to accept applications again (${costLabel}).`;
             else if (job.status === 'rejected') infoText = 'DriverHub did not approve this listing. Contact support for details.';
             else infoText = t('finishJobPostingDesc');
 
@@ -436,10 +452,10 @@ export const EmployerManageJobs: React.FC = () => {
                           onClick={() => handlePublish(job)}
                           disabled={isBusy}
                           className="min-h-10 px-3.5 py-1.5 bg-[#19745B] hover:bg-[#135A46] disabled:opacity-60 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1"
-                          title="Publish this draft (uses 1 job credit)"
+                          title={`Publish this draft (${costLabel})`}
                         >
                           {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Wallet className="w-3 h-3" />}
-                          <span>{t('Publish')} (uses 1 credit)</span>
+                          <span>{t('Publish')} ({costLabel})</span>
                         </button>
                         <Link
                           to={`/employer/jobs/${job.id}/edit`}
@@ -459,7 +475,7 @@ export const EmployerManageJobs: React.FC = () => {
                         className="min-h-10 px-3.5 py-1.5 bg-[#19745B] hover:bg-[#135A46] disabled:opacity-60 text-white rounded-lg text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1"
                       >
                         {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                        <span>Renew (uses 1 credit)</span>
+                        <span>Renew ({costLabel})</span>
                       </button>
                     ) : (
                       <Link
@@ -521,7 +537,7 @@ export const EmployerManageJobs: React.FC = () => {
                               disabled={isBusy}
                               className="w-full text-left px-3.5 py-2.5 text-emerald-700 hover:bg-emerald-50 cursor-pointer font-bold transition-colors"
                             >
-                              🔁 Renew (uses 1 credit)
+                              🔁 Renew ({costLabel})
                             </button>
                           )}
                           {(job.status === 'active' || job.status === 'pending') && (

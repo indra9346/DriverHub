@@ -6,6 +6,7 @@ import { Footer } from '../components/common/Footer';
 import { AIChatbot } from '../components/common/AIChatbot';
 import { RoutePageBoundary } from '../components/common/RoutePageBoundary';
 import { MobileBottomNav } from '../components/common/MobileBottomNav';
+import { ContactSideRail } from '../components/common/ContactSideRail';
 import { DataStore } from '../services/store';
 import { useLanguage } from '../services/i18n';
 // Loaded with the layout (not lazily) so it sees Supabase's PASSWORD_RECOVERY
@@ -50,6 +51,7 @@ export const PublicLayout: React.FC<{ children?: React.ReactNode }> = ({ childre
       <div className="mt-auto bg-[#051626] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">
         <Footer />
       </div>
+      <ContactSideRail />
       <AIChatbot />
       <MobileBottomNav
         items={[

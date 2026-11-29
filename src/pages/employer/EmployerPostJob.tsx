@@ -9,6 +9,7 @@ import { DataStore } from '../../services/store';
 import { DriverCategory, Job, EmployerProfile, EmployerSubscription } from '../../types';
 import { newId } from '../../lib/ids';
 import { clearLastError, isPlanOrCreditError } from '../../services/employerApi';
+import { freePostsLeft, nextPublishCost, publishCostLabel } from '../../services/freeJobPosts';
 import { ALL_INDIAN_STATES, getCitiesForState, getAreasForCity, searchIndianLocations, CITY_AREAS_MAP } from '../../data/indiaLocations';
 import { useLanguage } from '../../services/i18n';
 import { PanIndiaLocationSelector } from '../../components/common/PanIndiaLocationSelector';
@@ -212,7 +213,7 @@ const SKILLS_SUGGESTIONS = [
 ];
 
 export const EmployerPostJob: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [searchParams] = useSearchParams();
   const { jobId: editJobId } = useParams<{ jobId?: string }>();
   const isEditMode = Boolean(editJobId);
@@ -297,6 +298,8 @@ export const EmployerPostJob: React.FC = () => {
 
   const [submitted, setSubmitted] = useState(false);
   const [submissionType, setSubmissionType] = useState<'draft' | 'pending' | 'active' | 'updated'>('active');
+  // What the published job used: a job credit, a plan slot or a free job post.
+  const [usedEntitlement, setUsedEntitlement] = useState<'credit' | 'slot' | 'free' | null>(null);
   const [entitlementError, setEntitlementError] = useState('');
   // The refusal is about a missing plan / credits: offer "View plans" and "Save as draft".
   const [entitlementIsPlan, setEntitlementIsPlan] = useState(false);
@@ -587,6 +590,25 @@ export const EmployerPostJob: React.FC = () => {
     };
   };
 
+  const entitlementOf = (job?: Job): 'credit' | 'slot' | 'free' | null =>
+    job?.freePostConsumed ? 'free' : job?.creditConsumed ? 'credit' : job?.slotConsumed ? 'slot' : null;
+
+  // What publishing this job will use (the database makes the final call).
+  const openJobCount = DataStore.getJobs().filter(job =>
+    job.employerId === employerId && (job.status === 'active' || job.status === 'pending') &&
+    (!job.expiresAt || Date.parse(job.expiresAt) > Date.now())
+  ).length;
+  const freeLeft = freePostsLeft(subscription);
+  const publishCost = nextPublishCost(subscription, openJobCount);
+  const costLabel = publishCostLabel(publishCost, lang);
+  const usedSentence = usedEntitlement === 'free'
+    ? (freeLeft === null ? ' 1 free job post was used.' : ` 1 free job post was used (${freeLeft} left).`)
+    : usedEntitlement === 'credit'
+      ? ' 1 job credit was used.'
+      : usedEntitlement === 'slot'
+        ? ' It uses one of your plan’s job slots.'
+        : '';
+
   const showSaveError = (fallback: string) => {
     const reason = DataStore.getLastError(fallback);
     setEntitlementIsPlan(isPlanOrCreditError(reason));
@@ -632,7 +654,9 @@ export const EmployerPostJob: React.FC = () => {
       return;
     }
 
-    const savedStatus = DataStore.getJobById(newJob.id)?.status || targetStatus;
+    const savedJob = DataStore.getJobById(newJob.id);
+    const savedStatus = savedJob?.status || targetStatus;
+    setUsedEntitlement(entitlementOf(savedJob));
     setSubmissionType(savedStatus === 'draft' ? 'draft' : savedStatus === 'active' ? 'active' : 'pending');
     setSubmitted(true);
   };
@@ -676,8 +700,9 @@ export const EmployerPostJob: React.FC = () => {
         showSaveError('Your changes were saved, but the job could not be published.');
         return;
       }
-      const savedStatus = DataStore.getJobById(latest.id)?.status;
-      setSubmissionType(savedStatus === 'active' ? 'active' : 'pending');
+      const publishedJob = DataStore.getJobById(latest.id);
+      setUsedEntitlement(entitlementOf(publishedJob));
+      setSubmissionType(publishedJob?.status === 'active' ? 'active' : 'pending');
       setSubmitted(true);
       return;
     }
@@ -744,13 +769,13 @@ export const EmployerPostJob: React.FC = () => {
               `Your changes to "${title}" are saved. The listing keeps its current status.`
             )}
             {submissionType === 'active' && (
-              `Your driver vacancy "${title}" is now visible to drivers in ${[city, state].filter(Boolean).join(', ')}. Drivers can start applying right now.`
+              `Your driver vacancy "${title}" is now visible to drivers in ${[city, state].filter(Boolean).join(', ')}. Drivers can start applying right now.${usedSentence}`
             )}
             {submissionType === 'draft' && (
-              `Your vacancy "${title}" has been saved as a draft. Publishing it later uses 1 job credit.`
+              `Your vacancy "${title}" has been saved as a draft. Publishing it later uses a free job post or a job credit.`
             )}
             {submissionType === 'pending' && (
-              `Your vacancy "${title}" is waiting for DriverHub review and goes live after approval. Your job credit has been applied.`
+              `Your vacancy "${title}" is waiting for DriverHub review and goes live after approval.${usedSentence} If DriverHub does not approve it, it is given back.`
             )}
           </p>
         </div>
@@ -837,7 +862,15 @@ export const EmployerPostJob: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-900 border border-emerald-200 rounded-xl text-xs font-bold"
           >
             <Wallet className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Credits: <strong>{subscription.jobCredits}</strong></span>
+            <span>
+              {freeLeft !== null && (
+                <>{t('Free job posts left')}: <strong>{freeLeft}</strong></>
+              )}
+              {freeLeft !== null && subscription.jobCredits > 0 && ' · '}
+              {(freeLeft === null || subscription.jobCredits > 0) && (
+                <>{t('Credits')}: <strong>{subscription.jobCredits}</strong></>
+              )}
+            </span>
           </Link>
         </div>
       </div>
@@ -1825,7 +1858,7 @@ export const EmployerPostJob: React.FC = () => {
                       className="px-4 py-2.5 border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 disabled:opacity-60 text-emerald-900 font-bold rounded-xl text-xs transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
                     >
                       <Wallet className="w-3.5 h-3.5 text-emerald-700" />
-                      <span>Save &amp; publish (uses 1 credit)</span>
+                      <span>Save &amp; publish ({costLabel})</span>
                     </button>
                   )}
                 </div>
@@ -1851,7 +1884,7 @@ export const EmployerPostJob: React.FC = () => {
                     className="px-4 py-2.5 border border-blue-300 bg-blue-50/80 hover:bg-blue-100 disabled:opacity-60 text-blue-900 font-bold rounded-xl text-xs transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
                   >
                     <Clock className="w-3.5 h-3.5 text-blue-700" />
-                    <span>Submit for Review (uses 1 credit)</span>
+                    <span>Submit for Review ({costLabel})</span>
                   </button>
 
                   {/* 3. Publish live (verified companies only; others are reviewed first) */}
@@ -1863,7 +1896,7 @@ export const EmployerPostJob: React.FC = () => {
                       className="px-6 py-2.5 bg-[#19745B] hover:bg-[#135A46] disabled:opacity-60 text-white font-bold rounded-xl text-xs shadow-md flex items-center gap-2 cursor-pointer transition-all hover:scale-[1.02]"
                     >
                       {submittingJob ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wallet className="w-4 h-4" />}
-                      <span>Publish Live (uses 1 credit)</span>
+                      <span>Publish Live ({costLabel})</span>
                     </button>
                   )}
                 </div>
@@ -1873,6 +1906,21 @@ export const EmployerPostJob: React.FC = () => {
             {!isEditMode && !employer?.verified && (
               <p className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-xl border border-amber-200 text-center">
                 Your company is not verified yet, so new jobs go live after DriverHub review.
+              </p>
+            )}
+
+            {(!isEditMode || editingJob?.status === 'draft') && publishCost === 'free' && freeLeft !== null && (
+              <p className="text-[11px] text-emerald-900 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 text-center">
+                {freeLeft === 1
+                  ? 'Publishing uses your last free job post.'
+                  : `Publishing uses 1 of your ${freeLeft} free job posts.`}
+              </p>
+            )}
+            {(!isEditMode || editingJob?.status === 'draft') && publishCost === 'none' && (
+              <p className="text-[11px] text-rose-800 bg-rose-50 p-2.5 rounded-xl border border-rose-200 text-center">
+                You have used all your free job posts. Save this job as a draft, or{' '}
+                <Link to="/employer/plans" className="font-bold underline">buy a hiring plan</Link> or{' '}
+                <Link to="/contact" className="font-bold underline">contact DriverHub</Link> to post more jobs.
               </p>
             )}
 

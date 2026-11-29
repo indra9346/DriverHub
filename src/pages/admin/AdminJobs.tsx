@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
-  Check, X, Eye, CheckCircle2, LoaderCircle
+  Check, X, Eye, CheckCircle2, LoaderCircle, Building2
 } from 'lucide-react';
 import { DataStore, isJobOpenForApplications } from '../../services/store';
 import { SupabaseSync } from '../../services/supabaseSync';
@@ -25,8 +26,18 @@ const formatRupees = (value: number) => `₹${(Number(value) || 0).toLocaleStrin
 
 export const AdminJobs: React.FC = () => {
   const { t, lang } = useLanguage();
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [filter, setFilter] = useState<JobFilter>('pending');
+  const [searchParams, setSearchParams] = useSearchParams();
+  // "?employer=<id>" (from Admin -> Employers): only that employer's job posts.
+  const employerFilter = searchParams.get('employer') || '';
+  const [allJobs, setJobs] = useState<Job[]>([]);
+  const jobs = useMemo(
+    () => (employerFilter ? allJobs.filter(job => job.employerId === employerFilter) : allJobs),
+    [allJobs, employerFilter]
+  );
+  const employerFilterName = employerFilter
+    ? DataStore.getEmployerById(employerFilter)?.companyName || allJobs.find(job => job.employerId === employerFilter)?.companyName || t('Selected employer')
+    : '';
+  const [filter, setFilter] = useState<JobFilter>(() => (searchParams.get('employer') ? 'all' : 'pending'));
   const [locationFilter, setLocationFilter] = useState<StructuredPanIndiaLocation>({
     state: '',
     district: '',
@@ -210,6 +221,26 @@ export const AdminJobs: React.FC = () => {
           idPrefix="admin-jobs-loc"
         />
       </div>
+
+      {employerFilter && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+          <Building2 className="w-4 h-4 text-blue-700 shrink-0" />
+          <span className="min-w-0 break-words">
+            {t('showingJobsOf')} <strong>{employerFilterName}</strong> ({jobs.length})
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete('employer');
+              setSearchParams(next, { replace: true });
+            }}
+            className="ml-auto inline-flex min-h-8 items-center gap-1 rounded-lg px-2 font-bold text-blue-800 hover:bg-blue-100 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" /> {t('Show all employers')}
+          </button>
+        </div>
+      )}
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 break-words">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}

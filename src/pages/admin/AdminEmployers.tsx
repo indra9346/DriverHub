@@ -1,10 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  Building2, Search, Check, LoaderCircle, X
+  Building2, Search, Check, LoaderCircle, X, Briefcase, Gift, Pencil
 } from 'lucide-react';
-import { DataStore } from '../../services/store';
+import { DataStore, isJobOpenForApplications } from '../../services/store';
 import { SupabaseSync } from '../../services/supabaseSync';
-import { EmployerProfile } from '../../types';
+import { EmployerProfile, Job } from '../../types';
+import {
+  FreeJobPostAllowance, fetchFreeJobPosts, parseFreePostNumber, setEmployerFreeJobPosts
+} from '../../services/freeJobPosts';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useLanguage } from '../../services/i18n';
 import { PanIndiaLocationSelector } from '../../components/common/PanIndiaLocationSelector';
@@ -32,17 +36,92 @@ export const AdminEmployers: React.FC = () => {
   const [notice, setNotice] = useState('');
   const [blockTarget, setBlockTarget] = useState<EmployerProfile | null>(null);
   const [blockError, setBlockError] = useState('');
+  const [jobs, setJobs] = useState<Job[]>([]);
+  // Free job posts per employer (from the database).
+  const [allowances, setAllowances] = useState<Map<string, FreeJobPostAllowance>>(new Map());
+  const [allowanceError, setAllowanceError] = useState('');
+  const [editingFreeId, setEditingFreeId] = useState('');
+  const [freeDraft, setFreeDraft] = useState('');
+  const [freeFormError, setFreeFormError] = useState('');
 
   const loadEmployers = () => {
     setEmployers(DataStore.getEmployers());
+    setJobs(DataStore.getJobs());
   };
+
+  const loadAllowances = useCallback(async () => {
+    try {
+      const rows = await fetchFreeJobPosts();
+      setAllowances(new Map(rows.map(row => [row.employerId, row])));
+      setAllowanceError('');
+    } catch (cause) {
+      setAllowanceError(cause instanceof Error ? cause.message : 'Could not load free job posts.');
+    }
+  }, []);
 
   useEffect(() => {
     loadEmployers();
+    void loadAllowances();
     const refresh = () => loadEmployers();
+    const refreshOnFocus = () => { void loadAllowances(); };
     window.addEventListener('driverhub_storage_updated', refresh);
-    return () => window.removeEventListener('driverhub_storage_updated', refresh);
-  }, []);
+    window.addEventListener('focus', refreshOnFocus);
+    return () => {
+      window.removeEventListener('driverhub_storage_updated', refresh);
+      window.removeEventListener('focus', refreshOnFocus);
+    };
+  }, [loadAllowances]);
+
+  /** Job posting audit per employer: all, live, waiting for review, drafts, closed. */
+  const jobStatsByEmployer = useMemo(() => {
+    const stats = new Map<string, { total: number; live: number; pending: number; drafts: number; ended: number }>();
+    for (const job of jobs) {
+      const entry = stats.get(job.employerId) || { total: 0, live: 0, pending: 0, drafts: 0, ended: 0 };
+      entry.total += 1;
+      if (job.status === 'active' && isJobOpenForApplications(job)) entry.live += 1;
+      else if (job.status === 'pending') entry.pending += 1;
+      else if (job.status === 'draft') entry.drafts += 1;
+      else entry.ended += 1;
+      stats.set(job.employerId, entry);
+    }
+    return stats;
+  }, [jobs]);
+
+  const startFreeEdit = (emp: EmployerProfile) => {
+    const allowance = allowances.get(emp.id);
+    setEditingFreeId(emp.id);
+    setFreeDraft(String(allowance?.limit ?? ''));
+    setFreeFormError('');
+  };
+
+  /** Save one employer's free job posts; `limit` null = back to the platform number. */
+  const saveFreePosts = async (emp: EmployerProfile, limit: number | null) => {
+    setWorking(`${emp.id}:free`);
+    setFreeFormError('');
+    setError('');
+    setNotice('');
+    try {
+      const left = await setEmployerFreeJobPosts(emp.id, limit);
+      await loadAllowances();
+      setEditingFreeId('');
+      const name = emp.companyName === INCOMPLETE_COMPANY ? emp.email : emp.companyName;
+      setNotice(t('freePostsSavedNotice', { name, left }));
+    } catch (cause) {
+      setFreeFormError(cause instanceof Error ? cause.message : 'Could not save the free job posts.');
+    } finally {
+      setWorking('');
+    }
+  };
+
+  const submitFreeEdit = (event: React.FormEvent, emp: EmployerProfile) => {
+    event.preventDefault();
+    const value = parseFreePostNumber(freeDraft);
+    if (value === null) {
+      setFreeFormError(t('Enter a whole number from 0 to 1000.'));
+      return;
+    }
+    void saveFreePosts(emp, value);
+  };
 
   const handleToggleVerify = async (emp: EmployerProfile) => {
     const verify = !emp.verified;
@@ -228,6 +307,14 @@ export const AdminEmployers: React.FC = () => {
 
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 break-words">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+      {allowanceError && (
+        <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 break-words">{allowanceError}</p>
+      )}
+      <p className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600 break-words">
+        <Gift className="inline w-3.5 h-3.5 text-emerald-700 mr-1 -mt-0.5" />
+        {t('freePostsAdminHelp')}{' '}
+        <Link to="/admin/settings" className="font-bold text-blue-700 hover:underline">{t('Change the number for everyone')} →</Link>
+      </p>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-card divide-y divide-slate-100 overflow-hidden">
         {filtered.length === 0 ? (
@@ -237,7 +324,10 @@ export const AdminEmployers: React.FC = () => {
           const incomplete = emp.companyName === INCOMPLETE_COMPANY;
           const verifying = working === `${emp.id}:verify`;
           const savingStatus = working === `${emp.id}:status`;
-          const busy = verifying || savingStatus;
+          const savingFree = working === `${emp.id}:free`;
+          const busy = verifying || savingStatus || savingFree;
+          const stats = jobStatsByEmployer.get(emp.id) || { total: 0, live: 0, pending: 0, drafts: 0, ended: 0 };
+          const allowance = allowances.get(emp.id);
           return (
             <div key={emp.id} className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 min-w-0">
               <div className="flex items-start gap-3 sm:gap-4 min-w-0">
@@ -266,6 +356,86 @@ export const AdminEmployers: React.FC = () => {
                     {emp.phone && <span className="break-all">📞 {emp.phone}</span>}
                     {emp.email && <span className="break-all min-w-0">✉️ {emp.email}</span>}
                   </div>
+
+                  {/* Job posting audit and free job posts */}
+                  <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                    <Link
+                      to={`/admin/jobs?employer=${encodeURIComponent(emp.id)}`}
+                      title={t('See this employer’s jobs')}
+                      className="inline-flex items-center gap-1.5 min-h-8 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-300 hover:bg-blue-50"
+                    >
+                      <Briefcase className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                      {t('jobPostsAudit', { total: stats.total, live: stats.live, pending: stats.pending })}
+                    </Link>
+                    {allowance && editingFreeId !== emp.id && (
+                      <span className="inline-flex flex-wrap items-center gap-1.5 min-h-8 rounded-full border border-emerald-200 bg-emerald-50 pl-2.5 pr-1 py-0.5 text-[11px] font-semibold text-emerald-900">
+                        <Gift className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                        {t('freePostsSummary', { used: allowance.used, limit: allowance.limit, left: allowance.remaining })}
+                        {allowance.customLimit === null && (
+                          <span className="font-medium text-emerald-700/90">· {t('platform number')}</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => startFreeEdit(emp)}
+                          disabled={busy}
+                          aria-label={t('Change free job posts')}
+                          className="inline-flex items-center gap-1 min-h-7 rounded-full px-2 text-emerald-800 hover:bg-emerald-100 cursor-pointer disabled:opacity-50"
+                        >
+                          <Pencil className="w-3 h-3" /> {t('Change')}
+                        </button>
+                      </span>
+                    )}
+                  </div>
+
+                  {allowance && editingFreeId === emp.id && (
+                    <form
+                      onSubmit={(event) => submitFreeEdit(event, emp)}
+                      className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5"
+                    >
+                      <label className="text-[11px] font-semibold text-slate-700">
+                        {t('Free job posts for this employer')}
+                        <input
+                          type="number"
+                          min={0}
+                          max={1000}
+                          step={1}
+                          inputMode="numeric"
+                          value={freeDraft}
+                          onChange={(event) => setFreeDraft(event.target.value)}
+                          autoFocus
+                          className="mt-1 block w-24 min-h-10 rounded-lg border border-slate-300 bg-white px-2.5 text-base sm:text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        disabled={savingFree}
+                        className="inline-flex items-center gap-1.5 min-h-10 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                      >
+                        {savingFree && <LoaderCircle className="w-3.5 h-3.5 animate-spin" />}
+                        {savingFree ? t('saving') : t('Save')}
+                      </button>
+                      {allowance.customLimit !== null && (
+                        <button
+                          type="button"
+                          onClick={() => { void saveFreePosts(emp, null); }}
+                          disabled={savingFree}
+                          className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                        >
+                          {t('usePlatformNumber', { count: allowance.defaultLimit })}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setEditingFreeId('')}
+                        disabled={savingFree}
+                        className="min-h-10 px-2 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        {t('Cancel')}
+                      </button>
+                      <p className="basis-full text-[11px] text-slate-600">{t('freePostsUsedSoFar', { used: allowance.used })}</p>
+                      {freeFormError && <p role="alert" className="basis-full text-[11px] font-semibold text-red-700 break-words">{freeFormError}</p>}
+                    </form>
+                  )}
                 </div>
               </div>
 

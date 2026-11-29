@@ -353,6 +353,7 @@ export const SupabaseSync = {
         vacancies: row.vacancies || 1, status: row.status, postedDate: row.posted_date || '',
         applicationDeadline: row.application_deadline || undefined,
         creditConsumed: Boolean(row.credit_consumed), slotConsumed: Boolean(row.slot_consumed),
+        freePostConsumed: Boolean(row.free_post_consumed),
         expiresAt: row.expires_at || undefined
       };
     });
@@ -1047,6 +1048,7 @@ export const SupabaseSync = {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => onUpdate?.())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'employer_subscriptions' }, () => onUpdate?.())
         .on('postgres_changes', { event: '*', schema: 'public', table: 'billing_transactions' }, () => onUpdate?.())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'driverhub_free_job_posts' }, () => onUpdate?.())
         .subscribe();
 
       return () => {
@@ -1465,6 +1467,7 @@ export const SupabaseSync = {
           vacancies: row.vacancies || 1, status: row.status, postedDate: row.posted_date || '',
           applicationDeadline: row.application_deadline || undefined, applicationsCount: 0,
           creditConsumed: Boolean(row.credit_consumed), slotConsumed: Boolean(row.slot_consumed),
+          freePostConsumed: Boolean(row.free_post_consumed),
           expiresAt: row.expires_at || undefined
         };
       });
@@ -1530,7 +1533,17 @@ export const SupabaseSync = {
       }
 
       if (authUser && role === 'employer') {
-        const { data: sub } = await supabase.from('employer_subscriptions').select('*').eq('employer_id', authUser.id).maybeSingle();
+        const [{ data: sub }, { data: freeRows, error: freeError }] = await Promise.all([
+          supabase.from('employer_subscriptions').select('*').eq('employer_id', authUser.id).maybeSingle(),
+          // Free job posts (2 by default); left undefined if the database has no such function yet.
+          supabase.rpc('get_driverhub_free_job_posts')
+        ]);
+        const freeRow = !freeError && Array.isArray(freeRows)
+          ? (freeRows as any[]).find(row => row.employer_id === authUser.id)
+          : undefined;
+        const freePosts = freeRow
+          ? { freePostsLimit: Number(freeRow.free_limit) || 0, freePostsUsed: Number(freeRow.used) || 0 }
+          : {};
         dataStore.mergeRemoteSubscription(sub ? {
           employerId: authUser.id, planName: sub.plan_name || 'Hiring plan', jobCredits: sub.job_credits || 0,
           dbUnlockCredits: sub.db_unlock_credits || 0, totalJobCredits: sub.total_job_credits || 0,
@@ -1538,11 +1551,13 @@ export const SupabaseSync = {
           gstin: sub.gstin || '', gstinVerified: Boolean(sub.gstin_verified),
           billingCompanyName: sub.billing_company_name || '', billingAddress: sub.billing_address || '',
           expiresAt: sub.expires_at || new Date(0).toISOString(),
-          status: sub.status === 'active' && new Date(sub.expires_at).getTime() > Date.now() ? 'active' : 'expired'
+          status: sub.status === 'active' && new Date(sub.expires_at).getTime() > Date.now() ? 'active' : 'expired',
+          ...freePosts
         } : {
           employerId: authUser.id, planName: 'No active hiring plan', jobCredits: 0, dbUnlockCredits: 0,
           totalJobCredits: 0, totalDbUnlockCredits: 0, activeJobSlots: 0, gstin: '', gstinVerified: false,
-          billingCompanyName: '', billingAddress: '', expiresAt: new Date(0).toISOString(), status: 'expired'
+          billingCompanyName: '', billingAddress: '', expiresAt: new Date(0).toISOString(), status: 'expired',
+          ...freePosts
         });
         const { data: billingRows } = await supabase.from('billing_transactions').select('*').eq('employer_id', authUser.id).order('created_at', { ascending: false });
         dataStore.mergeRemoteBillingTransactions((billingRows || []).map((txn: any) => ({

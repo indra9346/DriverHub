@@ -14,10 +14,12 @@ import { useLanguage } from '../../services/i18n';
 import { categoryMatches, getSaveJobMode } from '../../services/publicApi';
 import { getLoginPathForRole } from '../../services/authRouting';
 import { canonicalStateName } from '../../services/indiaLocationService';
-import { 
-  getSearchRoleSuggestions, 
-  getSearchLocationSuggestions 
+import {
+  getSearchRoleSuggestions,
+  getSearchLocationSuggestions
 } from '../../data/indiaLocations';
+import { VoiceInputButton } from '../../components/common/VoiceInputButton';
+import { parseSpokenJobSearch, SpokenJobSearch, translateKannadaWords } from '../../lib/jobSearch';
 
 export const HomePage: React.FC = () => {
   const { t, lang } = useLanguage();
@@ -246,16 +248,21 @@ export const HomePage: React.FC = () => {
     [driverTypeOptions, category]
   );
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
+  /** Open the job list for a keyword; a spoken search may bring its own place, PIN and salary. */
+  const goToJobs = (keywordValue: string, spoken?: SpokenJobSearch) => {
     setShowKeywordSuggestions(false);
     setShowCategoryDropdown(false);
     setShowLocationSuggestions(false);
     const params = new URLSearchParams();
-    if (keyword.trim()) params.append('q', keyword.trim());
+    if (keywordValue.trim()) params.append('q', keywordValue.trim());
     if (category) params.append('category', category);
+    if (spoken?.minSalary) params.append('minSalary', String(spoken.minSalary));
     const typedLocation = location.trim();
-    if (typedLocation) {
+    if (spoken && (spoken.city || spoken.state || spoken.pincode)) {
+      if (spoken.pincode) params.append('pincode', spoken.pincode);
+      if (spoken.state) params.append('state', spoken.state);
+      if (spoken.city) params.append('city', spoken.city);
+    } else if (typedLocation) {
       if (/^\d{6}$/.test(typedLocation)) {
         // Only a PIN the user typed becomes a PIN filter.
         params.append('pincode', typedLocation);
@@ -272,6 +279,31 @@ export const HomePage: React.FC = () => {
       }
     }
     navigate(`/jobs?${params.toString()}`);
+  };
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    goToJobs(keyword);
+  };
+
+  /** Mic in the job box: "truck driver jobs in Bengaluru" searches straight away. */
+  const handleHeroVoiceSearch = (spokenText: string) => {
+    const spoken = parseSpokenJobSearch(spokenText);
+    setKeyword(spoken.keyword);
+    if (spoken.city || spoken.state || spoken.pincode) {
+      setLocation(spoken.pincode || spoken.city || spoken.state || '');
+      setSelectedHeroStructuredLoc(null);
+    }
+    goToJobs(spoken.keyword, spoken);
+  };
+
+  /** Mic in the place box: fills the town, district, state or PIN. */
+  const handleHeroVoiceLocation = (spokenText: string) => {
+    const spoken = parseSpokenJobSearch(spokenText);
+    const place = spoken.pincode || spoken.city || spoken.state || translateKannadaWords(spokenText).trim();
+    setLocation(place);
+    setSelectedHeroStructuredLoc(null);
+    setShowLocationSuggestions(Boolean(place) && !spoken.city && !spoken.state && !spoken.pincode);
   };
 
   const categories = [
@@ -576,6 +608,12 @@ export const HomePage: React.FC = () => {
                       ✕
                     </button>
                   )}
+                  <VoiceInputButton
+                    onText={handleHeroVoiceSearch}
+                    label={t('Search jobs by voice')}
+                    align="left"
+                    className="-my-2.5 -mr-2"
+                  />
                 </div>
 
                 {/* Accessible Role Suggestions Dropdown */}
@@ -845,6 +883,12 @@ export const HomePage: React.FC = () => {
                       ✕
                     </button>
                   )}
+                  <VoiceInputButton
+                    onText={handleHeroVoiceLocation}
+                    label={t('Say the town or PIN code')}
+                    hint={lang === 'kn' ? 'ಉದಾ: "ಮೈಸೂರು" ಅಥವಾ "560058"' : 'e.g. "Mysuru" or "560058"'}
+                    className="-my-2.5 -mr-2"
+                  />
                 </div>
 
                 {/* Accessible Location Suggestions Dropdown */}

@@ -9,6 +9,8 @@ import { fetchStoredAvailability, hasSavedDriverProfile } from '../../services/d
 import { DriverProfile, DriverCategory, DriverExperience } from '../../types';
 import { useLanguage } from '../../services/i18n';
 import { PanIndiaLocationSelector } from '../../components/common/PanIndiaLocationSelector';
+import { VoiceInputButton } from '../../components/common/VoiceInputButton';
+import { appendSpokenText } from '../../lib/speech';
 import {
   parseStructuredLocation,
   formatStructuredLocation,
@@ -689,9 +691,16 @@ export const DriverProfilePage: React.FC = () => {
           </div>
 
           <div>
-            <label htmlFor="driver-bio" className="block text-xs font-semibold text-slate-700 mb-1">
-              {t('Driver Bio / Summary')}
-            </label>
+            <div className="flex items-end justify-between gap-2 mb-1">
+              <label htmlFor="driver-bio" className="block text-xs font-semibold text-slate-700">
+                {t('Driver Bio / Summary')}
+              </label>
+              <VoiceInputButton
+                onText={(spoken) => setProfile(prev => ({ ...prev, bio: appendSpokenText(prev.bio || '', spoken) }))}
+                label={t('Speak instead of typing')}
+                hint={t('Say a few lines about your driving experience')}
+              />
+            </div>
             <textarea
               id="driver-bio"
               rows={3}
@@ -877,7 +886,14 @@ export const DriverProfilePage: React.FC = () => {
                 <span className="font-semibold text-slate-700">I still work here</span>
               </label>
               <div>
-                <label htmlFor="exp-description" className="block font-semibold text-slate-700 mb-1">{t('Key Responsibilities')}</label>
+                <div className="flex items-end justify-between gap-2 mb-1">
+                  <label htmlFor="exp-description" className="block font-semibold text-slate-700">{t('Key Responsibilities')}</label>
+                  <VoiceInputButton
+                    onText={(spoken) => setExpForm(prev => ({ ...prev, description: appendSpokenText(prev.description || '', spoken) }))}
+                    label={t('Speak instead of typing')}
+                    hint={t('Say what you did in this job')}
+                  />
+                </div>
                 <textarea
                   id="exp-description"
                   rows={2}

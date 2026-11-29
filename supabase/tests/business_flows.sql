@@ -418,6 +418,147 @@ SELECT tst.check('stats: blocked driver excluded from driver count',
 SELECT tst.check('stats: self-written "hired" status does not count as a hire', ((public.get_driverhub_public_stats() ->> 'hires')::int = 0));
 RESET ROLE;
 
+-- ---------------------------------------------------------------- free job posts (supabase-free-job-posts-2026-11.sql)
+\set E5  '''e5000000-0000-4000-8000-000000000005'''
+\set F1  '''f1000000-0000-4000-8000-000000000001'''
+\set F2  '''f2000000-0000-4000-8000-000000000002'''
+\set F3  '''f3000000-0000-4000-8000-000000000003'''
+\set F4  '''f4000000-0000-4000-8000-000000000004'''
+INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES
+  (:E5, 'emp5@test.local', '{"role":"employer","full_name":"Emp Five","company_name":"Five Movers","phone":"9000000005"}');
+SELECT tst.check('free posts: platform number starts at 2', public.driverhub_default_free_job_posts() = 2);
+SELECT tst.logout();
+SET ROLE anon;
+SELECT tst.expect_ok('free posts: visitors can read the platform number', $q$SELECT public.driverhub_default_free_job_posts()$q$);
+SELECT tst.expect_error('free posts: visitors cannot read employer numbers', $q$SELECT * FROM public.get_driverhub_free_job_posts()$q$);
+SELECT tst.expect_error('free posts: visitors cannot read the free posts table', $q$SELECT * FROM public.driverhub_free_job_posts$q$);
+RESET ROLE;
+
+SELECT tst.login(:E5);
+SET ROLE authenticated;
+SELECT tst.check('free posts: new employer without a plan has 2 of 2 left',
+  (SELECT free_limit = 2 AND used = 0 AND remaining = 2 AND custom_limit IS NULL AND default_limit = 2 FROM public.get_driverhub_free_job_posts()));
+SELECT tst.check('free posts: asking for another employer returns only your own numbers',
+  (SELECT count(*) = 1 AND bool_and(employer_id = auth.uid()) FROM public.get_driverhub_free_job_posts('e1000000-0000-4000-8000-000000000001')));
+SELECT tst.expect_error('free posts: employer cannot change own free posts', $q$SELECT public.set_driverhub_free_job_posts(auth.uid(), 50)$q$, 'Administrator');
+SELECT tst.expect_error('free posts: employer cannot change the platform number', $q$SELECT public.set_driverhub_default_free_job_posts(50)$q$, 'Administrator');
+SELECT tst.expect_error('free posts: employer cannot write the free posts table',
+  $q$INSERT INTO public.driverhub_free_job_posts (employer_id, free_posts_limit) VALUES (auth.uid(), 99)$q$);
+SELECT tst.expect_ok('free posts: employer without a plan submits a job',
+  $q$INSERT INTO public.jobs (id, employer_id, company_name, title, category, location, city, state, description, status)
+     VALUES ('f1000000-0000-4000-8000-000000000001', auth.uid(), 'Five Movers', 'Tempo Driver', 'LMV', 'Kolar, Karnataka', 'Kolar', 'Karnataka', 'Local deliveries', 'active')$q$);
+SELECT tst.expect_ok('free posts: saving a draft uses nothing',
+  $q$INSERT INTO public.jobs (id, employer_id, company_name, title, category, location, city, state, description, status)
+     VALUES ('f2000000-0000-4000-8000-000000000002', auth.uid(), 'Five Movers', 'Bus Driver', 'HMV', 'Kolar, Karnataka', 'Kolar', 'Karnataka', 'School bus', 'draft')$q$);
+SELECT tst.check('free posts: one used after one submitted job and one draft',
+  (SELECT used = 1 AND remaining = 1 FROM public.get_driverhub_free_job_posts()));
+SELECT tst.expect_rows('free posts: employer cannot reset own used count',
+  $q$UPDATE public.driverhub_free_job_posts SET free_posts_used = 0 WHERE employer_id = auth.uid()$q$, 0);
+SELECT tst.expect_error('free posts: employer cannot mark a draft as already paid',
+  $q$UPDATE public.jobs SET free_post_consumed = true WHERE id = 'f2000000-0000-4000-8000-000000000002'$q$, 'entitlement');
+SELECT tst.expect_ok('free posts: publishing the draft uses the second free post',
+  $q$UPDATE public.jobs SET status = 'pending' WHERE id = 'f2000000-0000-4000-8000-000000000002'$q$);
+SELECT tst.check('free posts: none left after two', (SELECT used = 2 AND remaining = 0 FROM public.get_driverhub_free_job_posts()));
+SELECT tst.expect_error('free posts: a third job is refused with a plan message',
+  $q$INSERT INTO public.jobs (id, employer_id, company_name, title, category, location, city, state, description, status)
+     VALUES ('f3000000-0000-4000-8000-000000000003', auth.uid(), 'Five Movers', 'Cab Driver', 'LMV', 'Kolar, Karnataka', 'Kolar', 'Karnataka', 'Airport runs', 'active')$q$,
+  'No free job posts are left');
+SELECT tst.expect_ok('free posts: a draft can still be saved when none are left',
+  $q$INSERT INTO public.jobs (id, employer_id, company_name, title, category, location, city, state, description, status)
+     VALUES ('f3000000-0000-4000-8000-000000000003', auth.uid(), 'Five Movers', 'Cab Driver', 'LMV', 'Kolar, Karnataka', 'Kolar', 'Karnataka', 'Airport runs', 'draft')$q$);
+RESET ROLE;
+SELECT tst.check('free posts: unverified company jobs wait for review and record the free post',
+  (SELECT count(*) = 2 AND bool_and(status = 'pending' AND free_post_consumed AND NOT credit_consumed AND NOT slot_consumed
+                                    AND expires_at > now() + interval '29 days')
+     FROM public.jobs WHERE id IN (:F1, :F2)));
+SELECT tst.check('free posts: entitlement history records free posts',
+  (SELECT count(*) = 2 FROM public.job_entitlement_events WHERE employer_id = :E5 AND entitlement_type = 'free'));
+
+SELECT tst.login(:D1);
+SET ROLE authenticated;
+SELECT tst.expect_rows('free posts: a driver gets no free post numbers', $q$SELECT * FROM public.get_driverhub_free_job_posts()$q$, 0);
+RESET ROLE;
+
+SELECT tst.login(:ADM);
+SET ROLE authenticated;
+SELECT tst.check('free posts: admin sees every employer', (SELECT count(*) = 3 FROM public.get_driverhub_free_job_posts()));
+SELECT tst.check('free posts: admin can look up one employer',
+  (SELECT count(*) = 1 AND bool_and(used = 2) FROM public.get_driverhub_free_job_posts('e5000000-0000-4000-8000-000000000005')));
+SELECT tst.expect_ok('free posts: admin rejects a job that used a free post',
+  $q$UPDATE public.jobs SET status = 'rejected' WHERE id = 'f1000000-0000-4000-8000-000000000001'$q$);
+RESET ROLE;
+SELECT tst.check('free posts: rejection gives the free post back',
+  (SELECT free_posts_used = 1 FROM public.driverhub_free_job_posts WHERE employer_id = :E5)
+  AND (SELECT NOT free_post_consumed FROM public.jobs WHERE id = :F1));
+SELECT tst.check('free posts: employer told the free post came back',
+  EXISTS (SELECT 1 FROM public.notifications WHERE user_id = :E5 AND message LIKE '%Your free job post was returned.'));
+
+SELECT tst.login(:E5);
+SET ROLE authenticated;
+SELECT tst.expect_ok('free posts: the returned free post can be used again',
+  $q$UPDATE public.jobs SET status = 'pending' WHERE id = 'f3000000-0000-4000-8000-000000000003'$q$);
+SELECT tst.expect_error('free posts: then none are left again',
+  $q$INSERT INTO public.jobs (id, employer_id, company_name, title, category, location, city, state, description, status)
+     VALUES ('f4000000-0000-4000-8000-000000000004', auth.uid(), 'Five Movers', 'Truck Driver', 'HMV', 'Kolar, Karnataka', 'Kolar', 'Karnataka', 'Long haul', 'active')$q$,
+  'free job posts');
+RESET ROLE;
+
+SELECT tst.login(:ADM);
+SET ROLE authenticated;
+SELECT tst.check('free posts: admin gives this employer 5 (3 left)', public.set_driverhub_free_job_posts(:E5, 5) = 3);
+SELECT tst.expect_error('free posts: a negative number is refused',
+  $q$SELECT public.set_driverhub_free_job_posts('e5000000-0000-4000-8000-000000000005', -1)$q$, '0 to 1000');
+SELECT tst.expect_error('free posts: more than 1000 is refused', $q$SELECT public.set_driverhub_default_free_job_posts(1001)$q$, '0 to 1000');
+SELECT tst.expect_error('free posts: only employer accounts get free posts',
+  $q$SELECT public.set_driverhub_free_job_posts('d1000000-0000-4000-8000-000000000001', 3)$q$, 'not found');
+SELECT tst.check('free posts: admin changes the platform number to 3', public.set_driverhub_default_free_job_posts(3) = 3);
+RESET ROLE;
+SELECT tst.check('free posts: employer notified of the new number',
+  EXISTS (SELECT 1 FROM public.notifications WHERE user_id = :E5 AND title = 'Free job posts updated'
+          AND message = 'DriverHub set your free job posts to 5. 3 are left to use.'));
+SELECT tst.check('free posts: admin changes are in the moderation log',
+  (SELECT count(*) = 2 FROM public.admin_actions WHERE action IN ('set_free_job_posts', 'set_default_free_job_posts')));
+
+SELECT tst.login(:E5);
+SET ROLE authenticated;
+SELECT tst.check('free posts: own number wins over the platform number',
+  (SELECT custom_limit = 5 AND default_limit = 3 AND free_limit = 5 AND used = 2 AND remaining = 3 FROM public.get_driverhub_free_job_posts()));
+SELECT tst.expect_ok('free posts: posting works again after the admin raised the number',
+  $q$INSERT INTO public.jobs (id, employer_id, company_name, title, category, location, city, state, description, status)
+     VALUES ('f4000000-0000-4000-8000-000000000004', auth.uid(), 'Five Movers', 'Truck Driver', 'HMV', 'Kolar, Karnataka', 'Kolar', 'Karnataka', 'Long haul', 'active')$q$);
+SELECT tst.expect_ok('free posts: employer closes a job', $q$UPDATE public.jobs SET status = 'closed' WHERE id = 'f4000000-0000-4000-8000-000000000004'$q$);
+SELECT tst.expect_ok('free posts: re-opening a closed job uses another free post',
+  $q$UPDATE public.jobs SET status = 'pending' WHERE id = 'f4000000-0000-4000-8000-000000000004'$q$);
+SELECT tst.check('free posts: 4 of 5 used after re-opening', (SELECT used = 4 AND remaining = 1 FROM public.get_driverhub_free_job_posts()));
+RESET ROLE;
+
+SELECT tst.login(:ADM);
+SET ROLE authenticated;
+SELECT tst.check('free posts: back to the platform number (3, none left)', public.set_driverhub_free_job_posts(:E5, NULL) = 0);
+RESET ROLE;
+
+SELECT tst.login(:E5);
+SET ROLE authenticated;
+SELECT tst.check('free posts: platform number used again when the own number is removed',
+  (SELECT custom_limit IS NULL AND free_limit = 3 AND remaining = 0 FROM public.get_driverhub_free_job_posts()));
+RESET ROLE;
+
+SELECT tst.login(:ADM);
+SET ROLE authenticated;
+SELECT tst.expect_rows('free posts: admin verifies company E5', $q$UPDATE public.companies SET verified = true WHERE user_id = 'e5000000-0000-4000-8000-000000000005'$q$, 1);
+SELECT tst.check('free posts: admin sets 5 again (1 left)', public.set_driverhub_free_job_posts(:E5, 5) = 1);
+RESET ROLE;
+
+SELECT tst.login(:E5);
+SET ROLE authenticated;
+SELECT tst.expect_ok('free posts: verified company posts a new job',
+  $q$INSERT INTO public.jobs (id, employer_id, company_name, title, category, location, city, state, description, status)
+     VALUES ('f5000000-0000-4000-8000-000000000005', auth.uid(), 'Five Movers', 'Personal Driver', 'LMV', 'Kolar, Karnataka', 'Kolar', 'Karnataka', 'Family car', 'active')$q$);
+RESET ROLE;
+SELECT tst.check('free posts: verified company job is live at once',
+  (SELECT status = 'active' AND free_post_consumed AND expires_at > now() + interval '29 days' FROM public.jobs WHERE id = 'f5000000-0000-4000-8000-000000000005'));
+SELECT tst.check('free posts: all 5 used', (SELECT free_posts_used = 5 FROM public.driverhub_free_job_posts WHERE employer_id = :E5));
+
 \pset format unaligned
 \pset tuples_only on
 SELECT CASE WHEN ok THEN 'PASS ' ELSE 'FAIL ' END || name || CASE WHEN ok OR detail = '' THEN '' ELSE '  -- ' || left(detail, 160) END FROM tst.results ORDER BY id;

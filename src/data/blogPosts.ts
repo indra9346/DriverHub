@@ -312,14 +312,14 @@ export const BLOG_POSTS: BlogPost[] = [
           {
             type: 'list',
             items: [
-              'Save as Org Draft: keeps the job for your team to check. No credit is used; publishing it later uses 1 job credit.',
-              'Submit for Review: uses 1 job credit. Driver Hub reviews the job and it goes live after approval.',
-              'Publish Live: shown only to verified companies, and uses 1 job credit.'
+              'Save as Org Draft: keeps the job for your team to check. Nothing is used; publishing it later uses a free job post or a job credit.',
+              'Submit for Review: uses a free job post or a job credit. Driver Hub reviews the job and it goes live after approval.',
+              'Publish Live: shown only to verified companies, and uses a free job post or a job credit.'
             ]
           },
           {
             type: 'p',
-            text: 'If your company is not verified yet, new jobs go live after Driver Hub review. New employer accounts start without job credits. Your plan and credits are shown under Billing and Credits & Usage in your dashboard, and when no credit is left the form offers "View plans" or saving the job as a draft.'
+            text: 'Every new employer account can post some jobs for free; the Post a Job page shows how many free job posts are left. A paid job credit is used first when you have one. If your company is not verified yet, new jobs go live after Driver Hub review, and a job Driver Hub does not approve gives its free post or credit back. When nothing is left, the form offers "View plans" or saving the job as a draft.'
           },
           {
             type: 'p',

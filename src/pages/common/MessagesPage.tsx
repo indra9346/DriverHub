@@ -7,6 +7,8 @@ import { newId } from '../../lib/ids';
 import { formatDateTime, formatShortDateTime, markConversationRead, parseTimestamp } from '../../services/driverApi';
 import { DirectMessage } from '../../types';
 import { useLanguage } from '../../services/i18n';
+import { appendSpokenText } from '../../lib/speech';
+import { VoiceInputButton } from '../../components/common/VoiceInputButton';
 
 interface Thread {
   /** The conversation partner's user id. */
@@ -51,7 +53,7 @@ const useIsDesktop = () => {
 };
 
 export const MessagesPage: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const currentUser = DataStore.getCurrentUser();
   const userId = currentUser?.id || '';
   const userRole = currentUser?.role || 'driver';
@@ -402,6 +404,12 @@ export const MessagesPage: React.FC = () => {
                   placeholder={t('Type a message regarding interview slot, documents, or vehicle trial...')}
                   aria-label={t('Message')}
                   className="flex-1 min-w-0 min-h-10 px-3 sm:px-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-base md:text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white"
+                />
+                <VoiceInputButton
+                  onText={(spoken) => setReplyText(previous => appendSpokenText(previous, spoken).slice(0, 2000))}
+                  label={t('Speak your message')}
+                  bubble="above"
+                  hint={lang === 'kn' ? 'ಮಾತನಾಡಿ, ನಂತರ ಕಳುಹಿಸಿ ಒತ್ತಿ' : 'Speak, then press Send'}
                 />
                 <button
                   type="submit"

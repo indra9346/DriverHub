@@ -39,6 +39,10 @@ export interface EmployerSubscription {
   totalJobCredits: number;
   totalDbUnlockCredits: number;
   activeJobSlots?: number;
+  /** Free job posts that apply to this employer (undefined until loaded). */
+  freePostsLimit?: number;
+  /** Free job posts already used. */
+  freePostsUsed?: number;
   gstin: string;
   gstinVerified: boolean;
   billingCompanyName: string;
@@ -228,6 +232,8 @@ export interface Job {
   applicationDeadline?: string;
   creditConsumed?: boolean;
   slotConsumed?: boolean;
+  /** Published with one of the employer's free job posts. */
+  freePostConsumed?: boolean;
   expiresAt?: string;
   applicationsCount?: number;
   activeLeadsCount?: number;

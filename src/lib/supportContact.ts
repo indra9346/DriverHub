@@ -17,13 +17,13 @@ export function supportWhatsAppUrl(message: string = DEFAULT_WHATSAPP_MESSAGE): 
  */
 export const SUPPORT_EMAIL = 'support@jobhunterr.com';
 
-/** The office, exactly as published on jobhunterr.com/contact. */
+/** The office (3rd floor, confirmed by the team; jobhunterr.com/contact says 2nd). */
 export const OFFICE_ADDRESS =
-  '51, 2nd Floor, 1st A Cross Chord Road, WOC, above Nammura Upachara Hotel, 3rd Stage 4th Block, Basaveshwar Nagar, Bengaluru, Karnataka 560079';
+  '51, 3rd Floor, 1st A Cross Chord Road, WOC, above Nammura Upachara Hotel, 3rd Stage 4th Block, Basaveshwar Nagar, Bengaluru, Karnataka 560079';
 
 /** Parts of the same address for structured data (schema.org PostalAddress). */
 export const OFFICE_ADDRESS_PARTS = {
-  streetAddress: '51, 2nd Floor, 1st A Cross Chord Road, WOC, above Nammura Upachara Hotel, 3rd Stage 4th Block, Basaveshwar Nagar',
+  streetAddress: '51, 3rd Floor, 1st A Cross Chord Road, WOC, above Nammura Upachara Hotel, 3rd Stage 4th Block, Basaveshwar Nagar',
   addressLocality: 'Bengaluru',
   addressRegion: 'Karnataka',
   postalCode: '560079',

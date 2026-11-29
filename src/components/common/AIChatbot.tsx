@@ -8,7 +8,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { newId } from '../../lib/ids';
 import { DataStore } from '../../services/store';
 import { normaliseIndianMobile, requestCallback } from '../../services/callbackApi';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../lib/supportContact';
+import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, supportWhatsAppUrl } from '../../lib/supportContact';
+import { WhatsAppIcon } from './WhatsAppIcon';
+import { VoiceInputButton } from './VoiceInputButton';
 
 // Full-screen chat pages where the floating launcher would cover the composer.
 const HIDDEN_ON_PATHS = ['/driver/messages', '/employer/messages'];
@@ -440,14 +442,23 @@ export const AIChatbot: React.FC = () => {
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Support strip: call the helpline, or leave a message and the team calls back */}
-          <div className="px-3 py-1 bg-slate-100 border-t border-slate-200 flex items-center justify-between gap-2 text-[11px] text-slate-600 shrink-0">
+          {/* Support strip: call or WhatsApp the helpline, or leave a message and the team calls back */}
+          <div className="px-3 py-1 bg-slate-100 border-t border-slate-200 flex flex-wrap items-center justify-between gap-x-3 gap-y-0 text-[11px] text-slate-600 shrink-0">
             <a
               href={`tel:${SUPPORT_PHONE}`}
               aria-label={`${t('callNow')} ${SUPPORT_PHONE_DISPLAY}`}
               className="min-h-8 flex items-center gap-1 font-semibold text-slate-700 hover:text-blue-600 min-w-0"
             >
-              <Phone className="w-3 h-3 text-amber-600 shrink-0" /> <span className="truncate">{t('callNow')} {SUPPORT_PHONE_DISPLAY}</span>
+              <Phone className="w-3 h-3 text-amber-600 shrink-0" /> <span className="truncate">{SUPPORT_PHONE_DISPLAY}</span>
+            </a>
+            <a
+              href={supportWhatsAppUrl(lang === 'kn' ? 'ನಮಸ್ಕಾರ DriverHub, ನನಗೆ ಸಹಾಯ ಬೇಕು.' : 'Hello DriverHub, I need help.')}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${t('Chat on WhatsApp')} ${SUPPORT_PHONE_DISPLAY}`}
+              className="min-h-8 inline-flex items-center gap-1 shrink-0 font-semibold text-emerald-700 hover:text-emerald-900"
+            >
+              <WhatsAppIcon className="w-3.5 h-3.5 text-[#25D366]" /> WhatsApp
             </a>
             <button
               type="button"
@@ -467,6 +478,12 @@ export const AIChatbot: React.FC = () => {
               onKeyDown={handleKeyDown}
               placeholder={t('Ask about driver jobs, licenses, salary...')}
               className="flex-1 min-w-0 min-h-10 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-base sm:text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white"
+            />
+            <VoiceInputButton
+              onText={(spoken) => handleSend(spoken)}
+              label={t('Ask by voice')}
+              bubble="above"
+              hint={lang === 'kn' ? 'ಉದಾ: "ಯಾವ ದಾಖಲೆಗಳು ಬೇಕು?"' : 'e.g. "Which documents do I need?"'}
             />
             <button
               type="button"

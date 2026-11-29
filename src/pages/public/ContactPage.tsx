@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
-import { MapPin, Phone, Mail, Clock, Send, ShieldAlert, Copy } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, Send, ShieldAlert, Copy, ExternalLink } from 'lucide-react';
 import { useLanguage } from '../../services/i18n';
 import { SocialLinks } from '../../components/common/SocialLinks';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../lib/supportContact';
+import { WhatsAppIcon } from '../../components/common/WhatsAppIcon';
+import {
+  OFFICE_ADDRESS, OFFICE_MAP_EMBED_URL, OFFICE_MAP_URL, SUPPORT_EMAIL, SUPPORT_HOURS_EN, SUPPORT_HOURS_KN,
+  SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, supportWhatsAppUrl
+} from '../../lib/supportContact';
 
-// The support address shown on this page. The form does not send anything
-// itself: it opens the visitor's email app with this address and their message.
-const SUPPORT_EMAIL = 'support@driverhub.in';
+// The form does not send anything itself: it opens the visitor's email app
+// with SUPPORT_EMAIL and their message.
 // mailto: links longer than ~2000 characters are cut off by some email apps.
 const MAX_MAILTO_BODY = 1500;
 
@@ -93,12 +96,33 @@ export const ContactPage: React.FC = () => {
           <div className="space-y-4 text-xs text-slate-200">
             <div className="flex items-start gap-3 min-w-0">
               <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <span className="break-words min-w-0">DriverHub HQ, 2nd Floor, Phase 1, Electronic City, Bengaluru - 560100</span>
+              <div className="min-w-0 space-y-1">
+                <address className="not-italic break-words leading-relaxed">{OFFICE_ADDRESS}</address>
+                <a
+                  href={OFFICE_MAP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 min-h-[40px] font-semibold text-amber-300 hover:text-white"
+                >
+                  {t('Open in Google Maps')} <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              </div>
             </div>
             <div className="flex items-center gap-3 min-w-0">
               <Phone className="w-4 h-4 text-amber-400 shrink-0" />
               <a href={`tel:${SUPPORT_PHONE}`} className="inline-flex items-center min-h-[40px] hover:text-white font-semibold break-words">
                 {SUPPORT_PHONE_DISPLAY}
+              </a>
+            </div>
+            <div className="flex items-center gap-3 min-w-0">
+              <WhatsAppIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+              <a
+                href={supportWhatsAppUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center min-h-[40px] hover:text-white font-semibold break-words"
+              >
+                {t('Chat on WhatsApp')}
               </a>
             </div>
             <div className="flex items-center gap-3 min-w-0">
@@ -109,8 +133,19 @@ export const ContactPage: React.FC = () => {
             </div>
             <div className="flex items-center gap-3">
               <Clock className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>{lang === 'kn' ? 'ಸೋಮವಾರ - ಶನಿವಾರ (ಬೆಳಿಗ್ಗೆ 9:00 - ಸಂಜೆ 7:00 IST)' : 'Monday - Saturday (9:00 AM - 7:00 PM IST)'}</span>
+              <span>{lang === 'kn' ? SUPPORT_HOURS_KN : SUPPORT_HOURS_EN}</span>
             </div>
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-white/15 bg-white/5">
+            <iframe
+              title={t('DriverHub office on the map')}
+              src={OFFICE_MAP_EMBED_URL}
+              className="block w-full h-52 border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
           </div>
 
           <div className="space-y-3">

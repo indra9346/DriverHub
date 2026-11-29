@@ -31,6 +31,7 @@ done
 apply "$ROOT/supabase-live-repair-2026-10.sql"
 apply "$ROOT/supabase-signup-fix-2026-10.sql"
 apply "$ROOT/supabase-notification-wording-2026-10.sql"
+apply "$ROOT/supabase-free-job-posts-2026-11.sql"
 
 # Exit status: 0 only when every business-flow check passed, the test script
 # itself raised no SQL error, and the health check has no FAIL row.

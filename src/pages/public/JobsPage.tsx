@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search, MapPin, Filter, IndianRupee, Briefcase, Truck,
   RotateCcw, SlidersHorizontal, ChevronLeft, ChevronRight, X,
-  Building2, Compass, CheckCircle2, ShieldCheck, Sparkles
+  Building2, Compass, CheckCircle2, ShieldCheck, Sparkles, Mic
 } from 'lucide-react';
 import { DataStore, isJobOpenForApplications } from '../../services/store';
 import { categoryMatches, getSaveJobMode } from '../../services/publicApi';
@@ -13,6 +13,8 @@ import { JobCard } from '../../components/common/JobCard';
 import { PanIndiaLocationSelector } from '../../components/common/PanIndiaLocationSelector';
 import { matchesPanIndiaLocationFilter, isDistrictInState } from '../../services/indiaLocationService';
 import { useLanguage, formatMinSalaryThreshold } from '../../services/i18n';
+import { VoiceInputButton } from '../../components/common/VoiceInputButton';
+import { jobMatchesQuery, parseSpokenJobSearch } from '../../lib/jobSearch';
 import {
   ALL_INDIAN_STATES,
   CITY_AREAS_MAP,
@@ -196,6 +198,29 @@ export const JobsPage: React.FC = () => {
     setCurrentPage(1);
   }, [setSearchParams]);
 
+  // Voice search: "truck driver jobs in Bengaluru salary above 25000" fills
+  // the keyword, place, PIN and minimum salary in one go.
+  const [voiceHeard, setVoiceHeard] = useState('');
+  const applySpokenSearch = (spoken: string) => {
+    const parsed = parseSpokenJobSearch(spoken);
+    // Each spoken search is a new search: earlier filters are cleared and the
+    // URL-sync effect above loads exactly what was said.
+    const next = new URLSearchParams();
+    if (parsed.keyword) next.set('q', parsed.keyword);
+    if (parsed.state) next.set('state', parsed.state);
+    if (parsed.city) next.set('city', parsed.city);
+    if (parsed.pincode) next.set('pincode', parsed.pincode);
+    if (parsed.minSalary) next.set('minSalary', String(parsed.minSalary));
+    if (sortBy === 'salary') next.set('sort', 'salary');
+    setVoiceHeard(spoken);
+    setSearchParams(next, { replace: true });
+    setCurrentPage(1);
+    setShowSearchSuggestions(false);
+    setShowMobileSearchSuggestions(false);
+    setIsMobileFilterOpen(false);
+    window.setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+
   const handleSalaryInput = (newSalary: number) => {
     // Keep the thumb/amount responsive during a drag, but don't change the
     // result grid or URL until release. Replacing cards on every pointer move
@@ -288,17 +313,9 @@ export const JobsPage: React.FC = () => {
   // Filter logic
   const filteredJobs = useMemo(() => {
     const matched = jobs.filter((job) => {
-      // 1. Keyword search (title, company, description, location, state, city)
-      const matchesQuery =
-        !searchQuery ||
-        job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.state.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        job.requiredSkills?.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
+      // 1. Keyword search: the whole phrase, or every word (Kannada and
+      // same-meaning words such as lorry/truck included) anywhere in the job.
+      const matchesQuery = jobMatchesQuery(job, searchQuery);
 
       // 2. Category match (same grouping as the home page category cards)
       const matchesCategory = categoryMatches(selectedCategory, job.category);
@@ -435,6 +452,33 @@ export const JobsPage: React.FC = () => {
           </button>
         </div>
 
+        {/* Phones and tablets: search (typed or spoken) right on the page, not only inside Filters */}
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          className="lg:hidden relative z-20 mt-5 flex items-center gap-2"
+        >
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              enterKeyHint="search"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                updateUrlParams({ q: e.target.value });
+              }}
+              placeholder={lang === 'kn' ? 'ಹುದ್ದೆ ಹುಡುಕಿ ಅಥವಾ ಮೈಕ್ ಒತ್ತಿ ಮಾತನಾಡಿ' : 'Search jobs, or tap the mic and speak'}
+              aria-label={t('Search Keywords / Roles')}
+              className="w-full min-h-[48px] pl-9 pr-3 rounded-xl bg-white border border-white/20 text-base text-slate-900 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+          <VoiceInputButton variant="solid" onText={applySpokenSearch} label={t('Search jobs by voice')} />
+        </form>
+
         {/* Quick Location Pills Bar */}
         <div className="mt-6 pt-4 border-t border-white/10 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
           <span className="text-slate-300 font-bold shrink-0 flex items-center gap-1">
@@ -543,20 +587,24 @@ export const JobsPage: React.FC = () => {
                   setShowSearchSuggestions(true);
                 }}
                 placeholder={lang === 'kn' ? "ಹುದ್ದೆಯ ಹೆಸರು, ಫ್ಲೀಟ್, ಕೌಶಲ್ಯ..." : "Job title, transport fleet, skill..."}
-                className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white"
+                className="w-full pl-9 pr-16 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white"
               />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    updateUrlParams({ q: '' });
-                  }}
-                  className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
-                >
-                  ✕
-                </button>
-              )}
+              <div className="absolute right-0.5 top-1/2 -translate-y-1/2 flex items-center">
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label={t('Clear')}
+                    onClick={() => {
+                      setSearchQuery('');
+                      updateUrlParams({ q: '' });
+                    }}
+                    className="inline-flex items-center justify-center w-7 h-9 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                )}
+                <VoiceInputButton onText={applySpokenSearch} label={t('Search jobs by voice')} className="[&>button]:w-8 [&>button]:h-8" />
+              </div>
             </div>
 
             {/* Real-time Role & Vacancy Auto-Suggestions Popup */}
@@ -742,6 +790,22 @@ export const JobsPage: React.FC = () => {
 
         {/* Job Listings Column */}
         <div ref={resultsRef} className="lg:col-span-3 space-y-4 scroll-mt-20 min-w-0">
+          {voiceHeard && (
+            <p role="status" className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+              <Mic className="w-4 h-4 text-amber-600 shrink-0 mt-px" />
+              <span className="min-w-0 flex-1 break-words">
+                <strong>{lang === 'kn' ? 'ನೀವು ಹೇಳಿದ್ದು:' : 'You said:'}</strong> “{voiceHeard}”
+              </span>
+              <button
+                type="button"
+                onClick={() => setVoiceHeard('')}
+                aria-label={t('Close')}
+                className="-my-2 -mr-2 inline-flex w-9 h-9 shrink-0 items-center justify-center rounded-full text-amber-700 hover:bg-amber-100 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </p>
+          )}
           {/* Sort */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-slate-600" aria-live="polite">
@@ -956,21 +1020,24 @@ export const JobsPage: React.FC = () => {
                       setShowMobileSearchSuggestions(true);
                     }}
                     placeholder={lang === 'kn' ? "ಹುದ್ದೆಯ ಹೆಸರು, ಫ್ಲೀಟ್, ಕೌಶಲ್ಯ..." : "Job title, transport fleet, skill..."}
-                    className="w-full min-h-[44px] pl-9 pr-11 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white"
+                    className="w-full min-h-[44px] pl-9 pr-20 py-2 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400 focus:bg-white"
                   />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      aria-label="Clear search"
-                      onClick={() => {
-                        setSearchQuery('');
-                        updateUrlParams({ q: '' });
-                      }}
-                      className="absolute right-0.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-10 h-10 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  )}
+                  <div className="absolute right-0.5 top-1/2 -translate-y-1/2 flex items-center">
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        aria-label="Clear search"
+                        onClick={() => {
+                          setSearchQuery('');
+                          updateUrlParams({ q: '' });
+                        }}
+                        className="inline-flex items-center justify-center w-10 h-10 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    )}
+                    <VoiceInputButton onText={applySpokenSearch} label={t('Search jobs by voice')} />
+                  </div>
                 </div>
 
                 {/* Mobile Suggestions Popup */}

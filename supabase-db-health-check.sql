@@ -140,7 +140,9 @@ function_checks AS (
     ('enforce_driverhub_application_update','supabase-live-repair-2026-10.sql'), ('protect_driverhub_company_verification','supabase-live-repair-2026-10.sql'),
     ('notify_driverhub_company_verification','supabase-live-repair-2026-10.sql'), ('guard_driverhub_trusted_write','supabase-live-repair-2026-10.sql'),
     ('apply_driverhub_signup_location','supabase-live-repair-2026-10.sql'), ('handle_new_driverhub_user','supabase-signup-fix-2026-10.sql'),
-    ('revoke_driverhub_free_employer_entitlements','supabase-marketplace-flows.sql'), ('enforce_driverhub_signup_role','supabase-signup-fix-2026-10.sql')
+    ('revoke_driverhub_free_employer_entitlements','supabase-marketplace-flows.sql'), ('enforce_driverhub_signup_role','supabase-signup-fix-2026-10.sql'),
+    ('driverhub_default_free_job_posts','supabase-free-job-posts-2026-11.sql'), ('get_driverhub_free_job_posts','supabase-free-job-posts-2026-11.sql'),
+    ('set_driverhub_free_job_posts','supabase-free-job-posts-2026-11.sql'), ('set_driverhub_default_free_job_posts','supabase-free-job-posts-2026-11.sql')
   ) v(fn, fix_file)
   UNION ALL
   SELECT 41, 'candidate search has radius signature (16 args)',
@@ -181,6 +183,12 @@ function_checks AS (
                            WHERE n.nspname = 'public' AND p.proname = 'handle_new_driverhub_user' AND p.prosrc LIKE '%driverhub-signup-v2%')
               THEN 'PASS' ELSE 'FAIL' END,
          'older versions can save employers as drivers with a free Starter plan (fix: run supabase-signup-fix-2026-10.sql)'
+  UNION ALL
+  SELECT 48, 'publishing rule includes free job posts',
+         CASE WHEN EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                           WHERE n.nspname = 'public' AND p.proname = 'enforce_driverhub_job_entitlement' AND p.prosrc LIKE '%driverhub-free-posts-v1%')
+              THEN 'PASS' ELSE 'FAIL' END,
+         'without it employers without a paid plan cannot post any job (fix: run supabase-free-job-posts-2026-11.sql)'
 ),
 trigger_checks AS (
   SELECT 50 AS ord, 'trigger present: ' || tbl || '.' || trg AS check_name,
@@ -205,6 +213,7 @@ trigger_checks AS (
     ('public','notifications','guard_driverhub_notification_update'), ('public','notifications','guard_driverhub_trusted_write'),
     ('public','employer_subscriptions','guard_driverhub_trusted_write'), ('public','billing_transactions','guard_driverhub_trusted_write'),
     ('public','job_entitlement_events','guard_driverhub_trusted_write'),
+    ('public','driverhub_free_job_posts','guard_driverhub_trusted_write'),
     ('public','profiles','protect_profile_role_trg')
   ) v(sch, tbl, trg)
 ),
@@ -214,7 +223,7 @@ policy_checks AS (
                            AND p.cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')) THEN 'FAIL' ELSE 'PASS' END AS status,
          coalesce((SELECT string_agg(p.policyname, ', ') FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = t
                    AND p.cmd IN ('INSERT', 'UPDATE', 'DELETE', 'ALL')), '') AS detail
-  FROM (VALUES ('employer_subscriptions'), ('billing_transactions'), ('job_entitlement_events')) v(t)
+  FROM (VALUES ('employer_subscriptions'), ('billing_transactions'), ('job_entitlement_events'), ('driverhub_free_job_posts')) v(t)
   UNION ALL
   SELECT 61, 'no open notification INSERT policy',
          CASE WHEN EXISTS (SELECT 1 FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = 'notifications'

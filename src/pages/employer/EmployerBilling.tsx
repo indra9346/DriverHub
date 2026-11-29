@@ -334,6 +334,17 @@ export const EmployerBilling: React.FC = () => {
         <div className="flex items-center gap-3 flex-wrap">
           <div className="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 shadow-2xs flex items-center gap-2 flex-wrap">
             <Wallet className="w-4 h-4 text-emerald-700" />
+            {typeof subscription.freePostsLimit === 'number' && typeof subscription.freePostsUsed === 'number' && (
+              <>
+                <span>
+                  {t('Free job posts left')}:{' '}
+                  <strong className="text-emerald-700">
+                    {Math.max(subscription.freePostsLimit - subscription.freePostsUsed, 0)} / {subscription.freePostsLimit}
+                  </strong>
+                </span>
+                <span className="text-slate-300">|</span>
+              </>
+            )}
             <span>{t('jobCredits')}: <strong className="text-emerald-700">{subscription.jobCredits}</strong></span>
             <span className="text-slate-300">|</span>
             <span>{t('dbUnlocks')}: <strong className="text-blue-700">{subscription.dbUnlockCredits}</strong></span>

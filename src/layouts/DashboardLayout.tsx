@@ -11,6 +11,7 @@ import { Footer } from '../components/common/Footer';
 import { Sidebar, getNavLinks } from '../components/common/Sidebar';
 import { AIChatbot } from '../components/common/AIChatbot';
 import { MobileBottomNav } from '../components/common/MobileBottomNav';
+import { ContactSideRail } from '../components/common/ContactSideRail';
 import { RoutePageBoundary } from '../components/common/RoutePageBoundary';
 import { DataStore } from '../services/store';
 import { supabase } from '../services/supabaseClient';
@@ -285,6 +286,8 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ requiredRole }
 
       <MobileBottomNav items={bottomNav.items} center={bottomNav.center} />
 
+      {/* Drivers and employers can WhatsApp or call support from every page. */}
+      {currentUser.role !== 'admin' && <ContactSideRail />}
       <AIChatbot />
     </div>
   );

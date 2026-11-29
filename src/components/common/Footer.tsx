@@ -5,7 +5,10 @@ import { Logo } from './Logo';
 import { InstallAppButton } from './InstallAppButton';
 import { SocialLinks } from './SocialLinks';
 import { useLanguage } from '../../services/i18n';
-import { SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '../../lib/supportContact';
+import { WhatsAppIcon } from './WhatsAppIcon';
+import {
+  OFFICE_ADDRESS, OFFICE_MAP_URL, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY, supportWhatsAppUrl
+} from '../../lib/supportContact';
 
 export const Footer: React.FC = () => {
   const { t } = useLanguage();
@@ -127,7 +130,14 @@ export const Footer: React.FC = () => {
             <div className="space-y-3 text-xs text-slate-400">
               <div className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span className="break-words min-w-0">Electronic City Phase 1, Bengaluru, Karnataka - 560100</span>
+                <a
+                  href={OFFICE_MAP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="break-words min-w-0 leading-relaxed hover:text-white transition-colors"
+                >
+                  {OFFICE_ADDRESS}
+                </a>
               </div>
               <div className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-amber-400 shrink-0" />
@@ -136,9 +146,20 @@ export const Footer: React.FC = () => {
                 </a>
               </div>
               <div className="flex items-center gap-2.5">
+                <WhatsAppIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+                <a
+                  href={supportWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-white transition-colors"
+                >
+                  {t('Chat on WhatsApp')}
+                </a>
+              </div>
+              <div className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-amber-400 shrink-0" />
-                <a href="mailto:support@driverhub.in" className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-white transition-colors break-all">
-                  support@driverhub.in
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex items-center min-h-[40px] sm:min-h-0 hover:text-white transition-colors break-all">
+                  {SUPPORT_EMAIL}
                 </a>
               </div>
               <div className="pt-2">

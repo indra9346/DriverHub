@@ -1,7 +1,7 @@
 import { AIMessage } from '../types';
 import { AppLanguage } from './i18n';
 import { newId } from '../lib/ids';
-import { SUPPORT_PHONE_DISPLAY } from '../lib/supportContact';
+import { OFFICE_ADDRESS, SUPPORT_EMAIL, SUPPORT_PHONE_DISPLAY } from '../lib/supportContact';
 
 export function getBotWelcome(lang: AppLanguage): AIMessage {
   if (lang === 'kn') {
@@ -49,8 +49,8 @@ interface SupportEntry {
 const SUPPORT_KNOWLEDGE_BASE: SupportEntry[] = [
   {
     keywords: ['post', 'posting', 'post job', 'company', 'hire drivers', 'hiring drivers', 'recruit', 'talent pool', 'ಪೋಸ್ಟ್', 'ಕಂಪನಿ', 'ನೇಮಕಾತಿ'],
-    answerEn: `🏢 **Posting a Vacancy as an Employer**\n\n1. Register as an Employer and fill your company profile.\n2. Click **Post Job** and specify vehicle category, experience needed, salary, and shift timings.\n3. Your listing is verified by DriverHub Admin within a few hours to prevent spam.\n4. Once approved, thousands of qualified drivers can apply immediately.`,
-    answerKn: `🏢 **ಉದ್ಯೋಗದಾತರಾಗಿ ಖಾಲಿ ಹುದ್ದೆಯನ್ನು ಪೋಸ್ಟ್ ಮಾಡುವುದು**\n\n1. ಉದ್ಯೋಗದಾತರಾಗಿ ನೋಂದಾಯಿಸಿ ಮತ್ತು ಕಂಪನಿ ಪ್ರೊಫೈಲ್ ಭರ್ತಿ ಮಾಡಿ.\n2. **ಹೊಸ ಕೆಲಸ ಪೋಸ್ಟ್ ಮಾಡಿ** ಕ್ಲಿಕ್ ಮಾಡಿ ವಾಹನ ವಿಭಾಗ, ಅಗತ್ಯ ಅನುಭವ, ವೇತನ ಮತ್ತು ಪಾಳಿ ಸಮಯ ನಮೂದಿಸಿ.\n3. ಯಾವುದೇ ನಕಲಿ ಪೋಸ್ಟಿಂಗ್ ತಡೆಯಲು DriverHub ಅಡ್ಮಿನ್ ಕೆಲವೇ ಗಂಟೆಗಳಲ್ಲಿ ಪರಿಶೀಲಿಸುತ್ತದೆ.\n4. ಅನುಮೋದನೆಯಾದ ನಂತರ ಅರ್ಹ ಚಾಲಕರು ತಕ್ಷಣ ಅರ್ಜಿ ಸಲ್ಲಿಸಬಹುದು.`,
+    answerEn: `🏢 **Posting a Vacancy as an Employer**\n\n1. Register as an Employer and fill your company profile.\n2. Click **Post Job** and specify vehicle category, experience needed, salary, and shift timings.\n3. New employer accounts get **free job posts** to start with. The Post Job page shows how many you have left.\n4. Jobs from companies not yet verified are checked by the DriverHub team before they go live, to prevent spam. Once approved, drivers can apply right away.`,
+    answerKn: `🏢 **ಉದ್ಯೋಗದಾತರಾಗಿ ಖಾಲಿ ಹುದ್ದೆಯನ್ನು ಪೋಸ್ಟ್ ಮಾಡುವುದು**\n\n1. ಉದ್ಯೋಗದಾತರಾಗಿ ನೋಂದಾಯಿಸಿ ಮತ್ತು ಕಂಪನಿ ಪ್ರೊಫೈಲ್ ಭರ್ತಿ ಮಾಡಿ.\n2. **ಹೊಸ ಕೆಲಸ ಪೋಸ್ಟ್ ಮಾಡಿ** ಕ್ಲಿಕ್ ಮಾಡಿ ವಾಹನ ವಿಭಾಗ, ಅಗತ್ಯ ಅನುಭವ, ವೇತನ ಮತ್ತು ಪಾಳಿ ಸಮಯ ನಮೂದಿಸಿ.\n3. ಹೊಸ ಉದ್ಯೋಗದಾತರಿಗೆ ಆರಂಭದಲ್ಲಿ **ಉಚಿತ ಉದ್ಯೋಗ ಪೋಸ್ಟ್‌ಗಳು** ಸಿಗುತ್ತವೆ. ಎಷ್ಟು ಉಳಿದಿವೆ ಎಂಬುದನ್ನು ಉದ್ಯೋಗ ಪೋಸ್ಟ್ ಪುಟದಲ್ಲಿ ನೋಡಬಹುದು.\n4. ಇನ್ನೂ ಪರಿಶೀಲನೆಯಾಗದ ಕಂಪನಿಗಳ ಹುದ್ದೆಗಳನ್ನು ನಕಲಿ ಪೋಸ್ಟಿಂಗ್ ತಡೆಯಲು DriverHub ತಂಡ ಪರಿಶೀಲಿಸುತ್ತದೆ. ಅನುಮೋದನೆಯಾದ ನಂತರ ಚಾಲಕರು ತಕ್ಷಣ ಅರ್ಜಿ ಸಲ್ಲಿಸಬಹುದು.`,
     actionLinkEn: { text: 'Post a Driver Vacancy', url: '/employer/post-job' },
     actionLinkKn: { text: 'ಚಾಲಕರ ಹುದ್ದೆ ಪ್ರಕಟಿಸಿ', url: '/employer/post-job' },
     optionsEn: ['Search Driver Talent Pool', 'Contact Support'],
@@ -100,9 +100,9 @@ const SUPPORT_KNOWLEDGE_BASE: SupportEntry[] = [
     optionsKn: ['ಉದ್ಯೋಗಗಳನ್ನು ಹುಡುಕಿ', 'ಪ್ರೊಫೈಲ್ ವಿವರ ನವೀಕರಿಸಿ']
   },
   {
-    keywords: ['contact', 'human', 'support', 'helpline', 'call', 'phone', 'email', 'complaint', 'issue', 'problem', 'ಸಂಪರ್ಕ', 'ಫೋನ್', 'ಸಹಾಯವಾಣಿ', 'ಸಮಸ್ಯೆ', 'ಬೆಂಬಲ'],
-    answerEn: `📞 **DriverHub Support Team**\n\nOur support desk is available Monday to Saturday (9:00 AM – 7:00 PM IST).\n\n• **Helpline**: ${SUPPORT_PHONE_DISPLAY}\n• **Driver Support**: support@driverhub.in\n• **Employer Desk**: support@driverhub.in\n• **Office**: Electronic City, Bengaluru, Karnataka`,
-    answerKn: `📞 **DriverHub ಬೆಂಬಲ ತಂಡ**\n\nನಮ್ಮ ಬೆಂಬಲ ಕೇಂದ್ರವು ಸೋಮವಾರದಿಂದ ಶನಿವಾರದವರೆಗೆ (ಬೆಳಿಗ್ಗೆ 9:00 ರಿಂದ ಸಂಜೆ 7:00 ರವರೆಗೆ) ಲಭ್ಯವಿದೆ.\n\n• **ಸಹಾಯವಾಣಿ**: ${SUPPORT_PHONE_DISPLAY}\n• **ಚಾಲಕರ ಬೆಂಬಲ**: support@driverhub.in\n• **ಕಂಪನಿ ವಿಭಾಗ**: support@driverhub.in\n• **ಕಚೇರಿ**: ಎಲೆಕ್ಟ್ರಾನಿಕ್ ಸಿಟಿ, ಬೆಂಗಳೂರು, ಕರ್ನಾಟಕ`,
+    keywords: ['contact', 'human', 'support', 'helpline', 'call', 'phone', 'email', 'complaint', 'issue', 'problem', 'address', 'office', 'whatsapp', 'ಸಂಪರ್ಕ', 'ಫೋನ್', 'ಸಹಾಯವಾಣಿ', 'ಸಮಸ್ಯೆ', 'ಬೆಂಬಲ', 'ವಿಳಾಸ', 'ಕಚೇರಿ', 'ವಾಟ್ಸಾಪ್'],
+    answerEn: `📞 **DriverHub Support Team**\n\nOur support desk is available Monday to Saturday (9:00 AM – 7:00 PM IST).\n\n• **Helpline (call or WhatsApp)**: ${SUPPORT_PHONE_DISPLAY}\n• **Email**: ${SUPPORT_EMAIL}\n• **Office**: ${OFFICE_ADDRESS}`,
+    answerKn: `📞 **DriverHub ಬೆಂಬಲ ತಂಡ**\n\nನಮ್ಮ ಬೆಂಬಲ ಕೇಂದ್ರವು ಸೋಮವಾರದಿಂದ ಶನಿವಾರದವರೆಗೆ (ಬೆಳಿಗ್ಗೆ 9:00 ರಿಂದ ಸಂಜೆ 7:00 ರವರೆಗೆ) ಲಭ್ಯವಿದೆ.\n\n• **ಸಹಾಯವಾಣಿ (ಕರೆ ಅಥವಾ ವಾಟ್ಸಾಪ್)**: ${SUPPORT_PHONE_DISPLAY}\n• **ಇಮೇಲ್**: ${SUPPORT_EMAIL}\n• **ಕಚೇರಿ**: ${OFFICE_ADDRESS}`,
     actionLinkEn: { text: 'Contact Us Form', url: '/contact' },
     actionLinkKn: { text: 'ಸಂಪರ್ಕ ಫಾರ್ಮ್ ತೆರೆಯಿರಿ', url: '/contact' },
     optionsEn: ['Browse Jobs', 'Go to Dashboard'],

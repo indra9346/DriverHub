@@ -12,6 +12,7 @@ import { supabase } from '../../services/supabaseClient';
 import { useLanguage } from '../../services/i18n';
 import { UserRole } from '../../types';
 import { getLoginPathForRole } from '../../services/authRouting';
+import { freePostsLeft } from '../../services/freeJobPosts';
 
 export interface NavItem {
   to: string;
@@ -273,10 +274,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* Credits Box */}
           <div className="p-3 rounded-xl bg-[#FEF9E7] border border-amber-200/90 text-xs space-y-1">
+            {freePostsLeft(subscription) !== null && (
+              <p className="font-bold text-emerald-800">
+                {t('Free job posts left')}: {freePostsLeft(subscription)}
+                {typeof subscription.freePostsLimit === 'number' ? ` / ${subscription.freePostsLimit}` : ''}
+              </p>
+            )}
             <p className="font-bold text-slate-800">
               {subscription.jobCredits > 0
                 ? `${subscription.jobCredits} Job Credits • ${subscription.dbUnlockCredits} Unlocks`
-                : "Oh no! You've run out of credits."}
+                : freePostsLeft(subscription)
+                  ? t('No paid job credits yet.')
+                  : "Oh no! You've run out of credits."}
             </p>
             <Link to="/employer/billing" className="text-emerald-700 font-bold inline-flex items-center gap-0.5 hover:underline">
               View & Recharge <ChevronRight className="w-3.5 h-3.5" />

@@ -9,6 +9,8 @@ interface LogoProps {
   className?: string;
   /** Hide the tagline on very narrow phones so the header never overflows. */
   hideTaglineOnMobile?: boolean;
+  /** Hide the tagline from 1024 to 1279 px, where the laptop header is tight. */
+  hideTaglineOnLaptop?: boolean;
 }
 
 export const Logo: React.FC<LogoProps> = ({
@@ -18,7 +20,16 @@ export const Logo: React.FC<LogoProps> = ({
   clickable = true,
   className = '',
   hideTaglineOnMobile = false,
+  hideTaglineOnLaptop = false,
 }) => {
+  // Ranges that never overlap, so no breakpoint order can mix them up.
+  const taglineVisibility = hideTaglineOnMobile && hideTaglineOnLaptop
+    ? 'hidden min-[400px]:max-lg:block xl:block'
+    : hideTaglineOnMobile
+      ? 'hidden min-[400px]:block'
+      : hideTaglineOnLaptop
+        ? 'lg:max-xl:hidden'
+        : '';
   const sizeMap = {
     sm: { icon: 'w-7 h-7 rounded-lg', text: 'text-lg', tag: 'text-[9px]' },
     md: { icon: 'w-10 h-10 rounded-xl', text: 'text-xl', tag: 'text-[10px]' },
@@ -58,7 +69,7 @@ export const Logo: React.FC<LogoProps> = ({
           </span>
         </div>
         {showTagline && (
-          <span className={`font-semibold tracking-wide mt-0.5 ${hideTaglineOnMobile ? 'hidden min-[400px]:block' : ''} ${variant === 'dark' ? 'text-slate-300' : 'text-slate-500'} ${currentSize.tag}`}>
+          <span className={`font-semibold tracking-wide mt-0.5 ${taglineVisibility} ${variant === 'dark' ? 'text-slate-300' : 'text-slate-500'} ${currentSize.tag}`}>
             Professional Recruitment Network
           </span>
         )}

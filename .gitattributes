@@ -1,0 +1,3 @@
+# Not part of the website: kept in GitHub, left out of the Hostinger upload zip
+# (git archive), so its packages are not scanned as the live site's.
+android-mvp export-ignore

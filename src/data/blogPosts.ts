@@ -10,6 +10,8 @@
  * write each post's page title, description and the sitemap at build time.
  */
 
+import { APP_STORE_URL, GOOGLE_PLAY_URL } from './appLinks';
+
 export const SITE_URL = 'https://driverhub.in';
 
 export type BlogAudience = 'Drivers' | 'Employers' | 'Everyone';
@@ -22,7 +24,7 @@ export type BlogBlock =
   | { type: 'list'; items: string[] }
   /** A highlighted tip or warning. */
   | { type: 'note'; text: string }
-  /** A link to a page of the site. */
+  /** A link to a page of the site, or a full https:// address (the app stores). */
   | { type: 'link'; to: string; label: string };
 
 export interface BlogSection {
@@ -357,60 +359,49 @@ export const BLOG_POSTS: BlogPost[] = [
     slug: 'install-driver-hub-app-on-your-phone',
     title: 'Install the Driver Hub app on your phone',
     description:
-      'Add Driver Hub to the home screen of your Android phone or iPhone in a few taps. It is free and installs from the browser, not from an app store.',
+      'Download the free Driver Hub app from Google Play on Android or the App Store on iPhone, and sign in with your Driver Hub account.',
     audience: 'Everyone',
     published: '2026-11-06',
+    updated: '2026-12-12',
     coverIcon: 'phone',
     coverAlt: 'A smiling driver in a navy uniform leaning on a white car and using his phone',
     intro:
-      'Driver Hub can be installed on your phone straight from the browser. It then opens from its own icon on your home screen, like other apps, with the same Driver Hub account. It is free and no Play Store or App Store download is needed.',
+      'The Driver Hub app is free on Google Play for Android phones and on the App Store for iPhone. Use the links below so you get the official app.',
     sections: [
       {
-        heading: 'Android phones (Chrome)',
+        heading: 'Android phones (Google Play)',
         blocks: [
           {
             type: 'steps',
             items: [
-              'Open driverhub.in in Chrome.',
-              'Tap "Download App". You will find it in the phone menu (the ☰ button at the top) and in the footer at the bottom of the page.',
-              'Tap "Install" in the box that appears.'
+              'Open the Driver Hub page on Google Play with the link below.',
+              'Tap "Install" and wait for the download to finish.',
+              'Tap "Open". Driver Hub also appears with your other apps.'
             ]
           },
-          {
-            type: 'p',
-            text: 'If no install box appears, open the browser menu (⋮) at the top right, choose "Install app" or "Add to Home screen", then tap "Install".'
-          }
+          { type: 'link', to: GOOGLE_PLAY_URL, label: 'Get Driver Hub on Google Play' }
         ]
       },
       {
-        heading: 'iPhone (Safari)',
+        heading: 'iPhone (App Store)',
         blocks: [
           {
             type: 'steps',
             items: [
-              'Open driverhub.in in Safari.',
-              'Tap the Share button at the bottom of Safari.',
-              'Choose "Add to Home Screen".',
-              'Tap "Add". Driver Hub appears on your home screen.'
+              'Open the Driver Hub page on the App Store with the link below.',
+              'Tap "Get" and confirm if your iPhone asks.',
+              'Tap "Open". Driver Hub also appears on your home screen.'
             ]
-          }
+          },
+          { type: 'link', to: APP_STORE_URL, label: 'Download Driver Hub on the App Store' }
         ]
       },
       {
-        heading: 'Opened the link inside WhatsApp?',
+        heading: 'Find the links on this website',
         blocks: [
           {
             type: 'p',
-            text: 'Links opened inside WhatsApp or another app open in that app\'s own browser, which cannot install Driver Hub. Open the link in Chrome (Android) or Safari (iPhone) first, then follow the steps above.'
-          }
-        ]
-      },
-      {
-        heading: 'Already installed',
-        blocks: [
-          {
-            type: 'p',
-            text: 'When you open Driver Hub from the installed app, the "Download App" button is hidden. To remove the app, delete it from your home screen like any other app.'
+            text: 'The store buttons are also in the phone menu (the ☰ button at the top) and in the footer at the bottom of the home page. Your phone shows the button for its own store.'
           },
           { type: 'link', to: '/', label: 'Go to the Driver Hub home page' }
         ]

@@ -1,28 +1,15 @@
-// "Download app": Driver Hub installs from the browser as a home-screen app.
-// Chrome and Edge (Android, desktop) offer an install prompt; iPhone and iPad
-// use Share -> Add to Home Screen, which a page cannot trigger itself.
+// "Get the app": which store buttons to show (links are in data/appLinks.ts).
 import { useEffect, useState } from 'react';
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let installedThisVisit = false;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach(listener => listener());
 
 if (typeof window !== 'undefined') {
-  // The browser fires this once per page load, often before React has mounted.
-  window.addEventListener('beforeinstallprompt', event => {
-    event.preventDefault();
-    deferredPrompt = event as BeforeInstallPromptEvent;
-    notify();
-  });
+  // Stops Chrome offering the browser (home-screen) version next to the store app.
+  window.addEventListener('beforeinstallprompt', event => event.preventDefault());
   window.addEventListener('appinstalled', () => {
     installedThisVisit = true;
-    deferredPrompt = null;
     notify();
   });
 }
@@ -32,6 +19,8 @@ const isRunningAsApp = () =>
 
 const isIosDevice = () =>
   /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+const isAndroidDevice = () => /android/i.test(navigator.userAgent);
 
 export function useInstallApp() {
   const [, rerender] = useState(0);
@@ -43,18 +32,9 @@ export function useInstallApp() {
 
   return {
     isInstalled: installedThisVisit || isRunningAsApp(),
-    canPrompt: deferredPrompt !== null,
-    isIos: isIosDevice(),
-    async promptInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
-      const event = deferredPrompt;
-      if (!event) return 'unavailable';
-      // A captured prompt can be shown only once.
-      deferredPrompt = null;
-      await event.prompt();
-      const { outcome } = await event.userChoice;
-      notify();
-      return outcome;
-    }
+    // A phone sees only its own store; computers see both.
+    showGooglePlay: !isIosDevice(),
+    showAppStore: !isAndroidDevice()
   };
 }
 

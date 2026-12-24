@@ -218,5 +218,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    // `npm start` runs the server (website API + database) on port 3000.
+    proxy: { '/api': 'http://127.0.0.1:3000' },
   },
 });

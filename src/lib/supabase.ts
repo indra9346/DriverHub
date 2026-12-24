@@ -1,37 +1,31 @@
 import { createClient } from '@supabase/supabase-js';
+import { createLiveUpdates, type LiveChannel } from './liveUpdates';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '') || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || '';
+// DriverHub's own server (server/) answers the same requests as before, from the
+// MySQL database, on the website's own address. VITE_API_URL is needed only when
+// the website and the server run on different addresses.
+const apiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '') || `${window.location.origin}/api`;
 
-// Any HTTPS project URL (including Supabase custom domains). Plain HTTP is
-// accepted only for a local Supabase stack on this machine during development.
-const isValidSupabaseUrl = (value: string): boolean => {
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:') return true;
-    return url.protocol === 'http:' && import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  } catch {
-    return false;
+// Not a secret: it only marks a request from a visitor who is not signed in.
+const VISITOR_KEY = 'driverhub-web';
+
+/** The server is part of every deployment, so there is always a database to use. */
+export const isSupabaseConfigured = true;
+
+export const supabase = createClient(apiUrl, VISITOR_KEY, {
+  auth: {
+    storageKey: 'driverhub-auth',
+    persistSession: true,
+    autoRefreshToken: true,
   }
-};
+});
 
-export const isSupabaseConfigured = Boolean(
-  isValidSupabaseUrl(supabaseUrl) &&
-  !supabaseUrl.includes('your-project') &&
-  supabaseAnonKey &&
-  supabaseAnonKey !== 'your-anon-key-here'
-);
-
-// VITE_ values are included in browser code. This is appropriate for the
-// Supabase anon/publishable key, which depends on RLS for authorization.
-// Never use a Supabase service_role or secret key in this client.
-export const supabase = createClient(
-  isSupabaseConfigured ? supabaseUrl : 'https://placeholder.supabase.co',
-  isSupabaseConfigured ? supabaseAnonKey : 'placeholder-key',
-  {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-    }
-  }
-);
+const live = createLiveUpdates(apiUrl, async () => {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.access_token ?? VISITOR_KEY;
+});
+// Live updates use ordinary requests (see liveUpdates.ts) instead of a WebSocket.
+Object.assign(supabase, {
+  channel: () => live.channel(),
+  removeChannel: (channel: LiveChannel) => channel.unsubscribe(),
+});

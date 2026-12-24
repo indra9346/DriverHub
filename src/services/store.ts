@@ -25,6 +25,10 @@ const STORAGE_KEYS = {
 
 try {
   localStorage.removeItem(STORAGE_KEYS.LAST_ROLE_USERS);
+  // A sign-in from before DriverHub had its own server is no longer valid. Forget
+  // it and its cached records once, so nobody looks signed in when they are not.
+  const oldSessions = Object.keys(localStorage).filter(key => /^sb-.+-auth-token/.test(key));
+  if (oldSessions.length) [...oldSessions, ...Object.values(STORAGE_KEYS)].forEach(key => localStorage.removeItem(key));
 } catch {
   // ignore
 }

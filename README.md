@@ -1,6 +1,6 @@
 # Driver Hub — Driver Recruitment & Job Portal
 
-A driver recruitment and job portal connecting **Drivers / Candidates**, **Employers / Fleet Companies**, and **Administrators** with Supabase integration, real-time AI Support Assistant, responsive UI, trimmed/curved logo assets, and an Android React Native MVP.
+A driver recruitment and job portal connecting **Drivers / Candidates**, **Employers / Fleet Companies**, and **Administrators** with its own MySQL server, real-time AI Support Assistant, responsive UI, trimmed/curved logo assets, and an Android React Native MVP.
 
 ---
 
@@ -42,31 +42,29 @@ A driver recruitment and job portal connecting **Drivers / Candidates**, **Emplo
 
 ## 🛠️ Tech Stack
 - **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, React Router v6, TanStack Query
-- **Backend & Storage**: Supabase (PostgreSQL, Auth, Storage, RLS)
-- **State & Resilience**: Supabase is the source of truth; a local cache keeps screens fast and works with live updates
+- **Backend & Storage**: Node.js server with MySQL (`server/`)
+- **State & Resilience**: the database is the source of truth; a local cache keeps screens fast and works with live updates
 - **Mobile**: React Native, Expo
 
 ---
 
-## Run the Web Application
+## Run and host
 
-1. Install dependencies with Node.js/npm installed:
-   ```bash
-   npm ci
-   ```
-2. Create `.env.local` from `.env.example`. Set only the Supabase project URL and public anon/publishable key in this browser environment. Never put a Supabase service-role/secret key in a `VITE_` variable or browser env file.
-3. Start the app with `npm run dev`; create a production build with `npm run build`.
+The website and its API are one Node.js 22 program with a MySQL or MariaDB database. **[server/README.md](server/README.md)** explains the settings, tests, administrator access and offline plans.
 
-The app requires a configured Supabase project and the SQL files below. It has no built-in sample data or demo accounts: every account, job and application lives in Supabase.
+```bash
+npm ci
+npm run build
+npm start
+```
 
-## Hosting
+On Hostinger (Node.js web app): framework "Other", build command `npm run build`, output directory `dist`, entry file `server/index.js`, Node 22, and the settings of `.env.example` as environment variables. Serve the site over **HTTPS**; sign-in and "Download App" need it.
 
-The site is a static build: `npm ci && npm run build` writes everything to `dist/`.
+---
 
-- `VITE_SUPABASE_URL` (an `https://` address) and `VITE_SUPABASE_ANON_KEY` must be set **when building**; they are compiled into the files. A build without them shows no data.
-- Serve the site over **HTTPS**. Sign-in, "Download App" (install on phones) and the offline page need it.
-- Every address that is not a file must return `index.html` (the app's pages), while missing files under `/assets/` should stay 404.
-- `index.html`, `sw.js` and `manifest.webmanifest` must not be cached long; files under `/assets/` can be cached for a year (their names change with every build).
+# Before the move to MySQL (December 2026)
+
+Everything below describes the earlier Supabase setup and is kept for reference. The `supabase-*.sql` files are not used any more.
 
 Ready-made settings for these rules:
 
